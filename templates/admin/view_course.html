@@ -1,0 +1,401 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{ course.course_name }} - MySaiU</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/Asgard.css') }}">
+    <link rel="icon" href="{{ url_for('static', filename='icons/saiutitle.png') }}" type="image/png">
+    <style>
+        /* Make table wider on desktop, keep responsive on mobile */
+        @media (min-width: 768px) {
+            .table-responsive {
+                max-width: none !important;
+                width: 100% !important;
+                margin: 1rem 0;
+                padding: 0;
+                overflow-x: auto;
+                border-radius: 8px;
+                border: 1px solid rgba(255, 255, 255, 0.1);
+                display: flex;
+                justify-content: center;
+                margin-left: -1.5rem !important;
+                margin-right: -1.5rem !important;
+                width: calc(100% + 3rem) !important;
+            }
+            .table {
+                min-width: 700px;
+                font-size: 0.9rem;
+                margin: 0 auto;
+                width: auto;
+            }
+        }
+        
+        /* Mobile responsive */
+        @media (max-width: 767px) {
+            .table-responsive {
+                overflow-x: auto;
+                margin: 1rem 0;
+                padding: 0;
+                border-radius: 8px;
+                border: 1px solid rgba(255, 255, 255, 0.1);
+                display: flex;
+                justify-content: center;
+                margin-left: -1rem !important;
+                margin-right: -1rem !important;
+                width: calc(100% + 2rem) !important;
+            }
+            .table {
+                min-width: 600px;
+                font-size: 0.8rem;
+                margin: 0 auto;
+            }
+            .table th,
+            .table td {
+                padding: 0.4rem 0.6rem;
+                white-space: nowrap;
+                font-size: 0.75rem;
+            }
+        }
+        
+        /* Remove card width constraints for full table width */
+        .card {
+            max-width: none !important;
+            width: 100%;
+            overflow: visible;
+        }
+        
+        /* Ensure container doesn't constrain table */
+        .container {
+            max-width: none;
+            width: 95%;
+            margin: 0 auto;
+        }
+        
+        @media (min-width: 768px) {
+            .container {
+                width: 90%;
+            }
+        }
+        
+        @media (min-width: 1200px) {
+            .container {
+                width: 85%;
+                max-width: 1400px;
+            }
+        }
+        
+        /* Modal styling - matching view_batch.html exactly */
+        .modal {
+            position: fixed;
+            z-index: 9999;
+            left: 0;
+            top: 0;
+            width: 100vw;
+            height: 100vh;
+            background: rgba(0, 0, 0, 0.8);
+            backdrop-filter: blur(5px);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+            box-sizing: border-box;
+            overflow-y: auto;
+        }
+        
+        .modal[style*="display: block"] {
+            display: flex !important;
+            align-items: center !important;
+            justify-content: center !important;
+        }
+        
+        .modal-content {
+            background: #000000;
+            padding: 0;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 12px;
+            width: 100%;
+            max-width: min(90vw, 600px);
+            max-height: min(85vh, 700px);
+            overflow-y: auto;
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.5);
+            margin: auto;
+            position: relative;
+        }
+        
+        .modal-header {
+            background: #000000;
+            padding: 1.5rem;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        
+        .modal-header h2 {
+            margin: 0;
+            color: white;
+        }
+        
+        .close {
+            color: #aaa;
+            font-size: 28px;
+            font-weight: bold;
+            cursor: pointer;
+        }
+        
+        .close:hover {
+            color: white;
+        }
+        
+        .modal-body {
+            padding: 1.5rem;
+        }
+        
+        .form-group {
+            margin-bottom: 1rem;
+        }
+        
+        .form-group label {
+            display: block;
+            margin-bottom: 0.5rem;
+            color: white;
+            font-weight: 500;
+        }
+        
+        .form-control {
+            width: 100%;
+            padding: 0.75rem;
+            border: 1px solid #333;
+            border-radius: 8px;
+            background: rgba(255, 255, 255, 0.02);
+            color: white;
+            font-family: 'Libre Sans', sans-serif;
+            box-sizing: border-box;
+        }
+        
+        .form-control:focus {
+            outline: none;
+            border-color: #ffffff;
+            background: rgba(255, 255, 255, 0.05);
+        }
+        
+        .form-actions {
+            display: flex;
+            gap: 0.5rem;
+            justify-content: flex-end;
+            margin-top: 1.5rem;
+        }
+    </style>
+</head>
+<body>
+    {% include 'admin/admin_header.html' %}
+    
+    <main class="main-content">
+        <div class="container">
+            <div class="card">
+                <div class="card-header">
+                    <h1 class="card-title">📚 {{ course.course_name }} - Course Details</h1>
+                    <p class="card-subtitle">
+                        Course Code: {{ course.course_code }}
+                        | Instructor: {{ course.instructor.name }}
+                        | Total Students: {{ course.students|length }}
+                        | Department: {{ course.instructor.department }}
+                    </p>
+                </div>
+                
+                <!-- Course Controls -->
+                <div class="batch-controls">
+                    <div class="search-filter-section">
+                        <div class="search-container">
+                            <input type="text" id="searchInput" placeholder="Search by name, PRN, or email..." class="search-input">
+                        </div>
+                        
+                        <div class="action-buttons">
+                            <button type="button" class="btn" onclick="showAddStudentModal()">Add Student</button>
+                            <button type="button" class="btn" onclick="exportStudents()">Export Students</button>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Course Statistics -->
+                <div class="checkin-stats">
+                    <div class="stats-grid">
+                        <div class="stat-item">
+                            <span class="stat-number" id="totalStudents">{{ course.students|length }}</span>
+                            <span class="stat-label">Total Students</span>
+                        </div>
+                        <div class="stat-item">
+                            <span class="stat-number checked-in">{{ course.instructor.name }}</span>
+                            <span class="stat-label">Instructor</span>
+                        </div>
+                        <div class="stat-item">
+                            <span class="stat-number">{{ course.instructor.department }}</span>
+                            <span class="stat-label">Department</span>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Students Table -->
+                <div class="table-responsive">
+                    <table class="table" id="studentsTable">
+                        <thead>
+                            <tr>
+                                <th>Name</th>
+                                <th>PRN</th>
+                                <th>Email</th>
+                                <th>Attendance %</th>
+                                <th>Grade</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% if course.students %}
+                                {% for student in course.students %}
+                                <tr>
+                                    <td>{{ student.name }}</td>
+                                    <td>{{ student.prn }}</td>
+                                    <td>{{ student.email }}</td>
+                                    <td>
+                                        <span class="status-badge status-checked-in">
+                                            NIL
+                                        </span>
+                                    </td>
+                                    <td>
+                                        <span class="status-badge status-pending">
+                                            NIL
+                                        </span>
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            {% else %}
+                                <tr>
+                                    <td colspan="5" class="no-data">No students enrolled in this course yet.</td>
+                                </tr>
+                            {% endif %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+        
+        <div class="back-button-container">
+            <a href="{{ url_for('admin_bp.manage_courses') }}" class="btn btn-secondary">
+                Back to Manage Courses
+            </a>
+        </div>
+    </main>
+    
+    <!-- Add Student Modal -->
+    <div id="addStudentModal" class="modal" style="display: none;">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2>Add Student to {{ course.course_name }}</h2>
+                <span class="close" onclick="hideAddStudentModal()">&times;</span>
+            </div>
+            <div class="modal-body">
+                <form id="addStudentForm" method="POST" action="{{ url_for('admin_bp.add_course_student', course_code=course.course_code) }}">
+                    <div class="form-group">
+                        <label for="modal_name">Student Name:</label>
+                        <input type="text" id="modal_name" name="name" required class="form-control" placeholder="Enter full name">
+                    </div>
+                    <div class="form-group">
+                        <label for="modal_prn">PRN:</label>
+                        <input type="text" id="modal_prn" name="prn" required class="form-control" placeholder="Enter PRN">
+                    </div>
+                    <div class="form-group">
+                        <label for="modal_email">Email:</label>
+                        <input type="email" id="modal_email" name="email" required class="form-control" placeholder="Enter email address">
+                    </div>
+                    <div class="form-actions">
+                        <button type="submit" class="btn">Add Student</button>
+                        <button type="button" class="btn btn-secondary" onclick="hideAddStudentModal()">Cancel</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+    
+    <footer class="footer">
+        <div class="container">
+            <p>&copy; 2025 Sai University - Admin Portal</p>
+        </div>
+    </footer>
+
+    <script>
+        // Search functionality exactly like view_batch
+        document.getElementById('searchInput').addEventListener('input', function(e) {
+            const searchTerm = e.target.value.toLowerCase();
+            const tableRows = document.querySelectorAll('#studentsTable tbody tr');
+            
+            tableRows.forEach(row => {
+                if (row.querySelector('.no-data')) {
+                    return; // Skip the "no data" row
+                }
+                const text = row.textContent.toLowerCase();
+                if (text.includes(searchTerm)) {
+                    row.style.display = '';
+                } else {
+                    row.style.display = 'none';
+                }
+            });
+        });
+
+        function exportStudents() {
+            // Get visible table data
+            const table = document.getElementById('studentsTable');
+            const rows = table.querySelectorAll('tbody tr:not([style*="display: none"])');
+            let csvContent = '';
+            
+            // Add headers
+            csvContent += 'Name,PRN,Email,Enrollment Date\n';
+            
+            // Add data rows
+            rows.forEach(row => {
+                const cells = row.querySelectorAll('td');
+                if (cells.length > 0 && !row.querySelector('.no-data')) {
+                    const rowData = Array.from(cells).slice(0, 4).map(cell => {
+                        // Escape commas and quotes in cell content
+                        let content = cell.textContent.trim();
+                        if (content.includes(',') || content.includes('"')) {
+                            content = '"' + content.replace(/"/g, '""') + '"';
+                        }
+                        return content;
+                    }).join(',');
+                    csvContent += rowData + '\n';
+                }
+            });
+            
+            // Create and download the file
+            const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+            const link = document.createElement('a');
+            if (link.download !== undefined) {
+                const url = URL.createObjectURL(blob);
+                link.setAttribute('href', url);
+                link.setAttribute('download', '{{ course.course_code }}_students.csv');
+                link.style.visibility = 'hidden';
+                document.body.appendChild(link);
+                link.click();
+                document.body.removeChild(link);
+            }
+        }
+        
+        // Modal functions
+        function showAddStudentModal() {
+            document.getElementById('addStudentModal').style.display = 'block';
+        }
+        
+        function hideAddStudentModal() {
+            document.getElementById('addStudentModal').style.display = 'none';
+            document.getElementById('addStudentForm').reset();
+        }
+        
+        // Close modal when clicking outside of it
+        window.onclick = function(event) {
+            const modal = document.getElementById('addStudentModal');
+            if (event.target === modal) {
+                hideAddStudentModal();
+            }
+        }
+    </script>
+</body>
+</html>

@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>My Grades - MySaiU</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/Asgard.css') }}">
+    <link rel="icon" href="{{ url_for('static', filename='icons/saiutitle.png') }}" type="image/png">
+</head>
+<body>
+    {% include 'students/student_header.html' %}
+    
+    <main class="main-content">
+        <div class="container">
+            <div class="card" style="max-width: 800px;">
+                <div class="card-header">
+                    <h1 class="card-title">📊 My Grades</h1>
+                    <p class="card-subtitle">View your academic performance</p>
+                </div>
+                
+                <div style="text-align: center; padding: 2rem;">
+                    <p style="color: #666; margin-bottom: 2rem;">
+                        Grade viewing functionality will be implemented here.
+                    </p>
+                    
+                    <a href="{{ url_for('student_bp.student_main') }}" class="btn btn-secondary">
+                        Back to Dashboard
+                    </a>
+                </div>
+            </div>
+        </div>
+    </main>
+    
+    <footer class="footer">
+        <div class="container">
+            <p>&copy; 2025 Sai University - Student Portal</p>
+        </div>
+    </footer>
+</body>
+</html>

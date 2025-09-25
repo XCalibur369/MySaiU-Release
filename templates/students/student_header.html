@@ -1,0 +1,55 @@
+<!-- student_header.html - Header for student pages -->
+<header class="header">
+    <div class="container">
+        <div class="header-content">
+            <a href="{{ url_for('landing') }}" class="logo">
+                <img src="{{ url_for('static', filename='icons/mysaiu.png') }}" alt="MySaiU" style="height: 60px; width: auto; margin-right: 8px; vertical-align: middle;">
+            </a>
+            
+            <nav>
+                <ul class="nav-menu">
+                    {% if session.user_email %}
+                        <li><span class="user-info">{{ session.user_email }}</span></li>
+                        {% if request.endpoint == 'student_bp.student_main' %}
+                            <li><a href="{{ url_for('auth.logout') }}">Sign Out</a></li>
+                        {% else %}
+                            <li><a href="{{ url_for('student_bp.student_main') }}">Back to Dashboard</a></li>
+                            <li><a href="{{ url_for('auth.logout') }}">Sign Out</a></li>
+                        {% endif %}
+                    {% else %}
+                        <li><a href="{{ url_for('landing') }}">Home</a></li>
+                        <li><a href="{{ url_for('auth.login') }}">Sign In</a></li>
+                    {% endif %}
+                </ul>
+            </nav>
+        </div>
+    </div>
+</header>
+
+<!-- Flash messages display -->
+<div class="flash-messages">
+    {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+            {% for category, message in messages %}
+                <div class="flash-message flash-{{ category }}">
+                    {{ message }}
+                </div>
+            {% endfor %}
+        {% endif %}
+    {% endwith %}
+</div>
+
+<script>
+    // Auto-hide flash messages after 5 seconds
+    document.addEventListener('DOMContentLoaded', function() {
+        const flashMessages = document.querySelectorAll('.flash-message');
+        flashMessages.forEach(function(message) {
+            setTimeout(function() {
+                message.style.animation = 'slideIn 0.3s ease reverse';
+                setTimeout(function() {
+                    message.remove();
+                }, 300);
+            }, 5000);
+        });
+    });
+</script>

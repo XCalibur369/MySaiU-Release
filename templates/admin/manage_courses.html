@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Manage Courses - MySaiU</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/Asgard.css') }}">
+    <link rel="icon" href="{{ url_for('static', filename='icons/saiutitle.png') }}" type="image/png">
+    <style>
+        /* Make course code links white */
+        .table td a {
+            color: white !important;
+            text-decoration: none;
+        }
+        .table td a:hover {
+            color: #ccc !important;
+            text-decoration: underline;
+        }
+        
+        /* Button link styling for course codes */
+        .btn-link {
+            background: transparent;
+            border: none;
+            color: white !important;
+            text-decoration: none;
+            padding: 16px 8px;
+            border-radius: 4px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            font-weight: 400;
+            font-size: inherit;
+            display: inline-block;
+        }
+        .btn-link:hover {
+            background: rgba(255, 255, 255, 0.1);
+            color: #ccc !important;
+            text-decoration: underline;
+        }
+        .btn-link:active {
+            background: rgba(255, 255, 255, 0.05);
+        }
+        
+        /* Make table wider on desktop, keep responsive on mobile */
+        @media (min-width: 768px) {
+            .table-responsive {
+                max-width: none !important;
+                width: 100% !important;
+                margin: 1rem 0;
+                padding: 0;
+                overflow-x: auto;
+                border-radius: 8px;
+                border: 1px solid rgba(255, 255, 255, 0.1);
+                display: flex;
+                justify-content: center;
+                margin-left: -1.5rem !important;
+                margin-right: -1.5rem !important;
+                width: calc(100% + 3rem) !important;
+            }
+            .table {
+                min-width: 700px;
+                font-size: 0.9rem;
+                margin: 0 auto;
+                width: auto;
+            }
+        }
+        
+        /* Mobile responsive */
+        @media (max-width: 767px) {
+            .table-responsive {
+                overflow-x: auto;
+                margin: 1rem 0;
+                padding: 0;
+                border-radius: 8px;
+                border: 1px solid rgba(255, 255, 255, 0.1);
+                display: flex;
+                justify-content: center;
+                margin-left: -1rem !important;
+                margin-right: -1rem !important;
+                width: calc(100% + 2rem) !important;
+            }
+            .table {
+                min-width: 600px;
+                font-size: 0.8rem;
+                margin: 0 auto;
+            }
+            .table th,
+            .table td {
+                padding: 0.4rem 0.6rem;
+                white-space: nowrap;
+                font-size: 0.75rem;
+            }
+        }
+        
+        /* Remove card width constraints for full table width */
+        .card {
+            max-width: none !important;
+            width: 100%;
+            overflow: visible;
+        }
+        
+        /* Ensure container doesn't constrain table */
+        .container {
+            max-width: none;
+            width: 95%;
+            margin: 0 auto;
+        }
+        
+        @media (min-width: 768px) {
+            .container {
+                width: 90%;
+            }
+        }
+        
+        @media (min-width: 1200px) {
+            .container {
+                width: 85%;
+                max-width: 1400px;
+            }
+        }
+    </style>
+</head>
+<body>
+    {% include 'admin/admin_header.html' %}
+    
+    <main class="main-content">
+        <div class="container">
+            <div class="card">
+                <div class="card-header">
+                    <h1 class="card-title">📚 Manage Courses</h1>
+                    <p class="card-subtitle">
+                        View and manage all courses in the system
+                        {% if courses %}
+                            | Total Courses: {{ courses|length }}
+                        {% endif %}
+                    </p>
+                </div>
+                
+                <!-- Course Controls -->
+                <div class="batch-controls">
+                    <div class="search-filter-section">
+                        <div class="search-container">
+                            <input type="text" id="searchInput" placeholder="Search courses..." class="search-input">
+                        </div>
+                        
+                        <div class="action-buttons">
+                            <button type="button" class="btn" onclick="window.location.href='{{ url_for('admin_bp.create_course') }}'">Create Course</button>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Courses Table -->
+                <div class="table-responsive">
+                    <table class="table" id="coursesTable">
+                            <thead>
+                                <tr>
+                                    <th>Course Code</th>
+                                    <th>Course Name</th>
+                                    <th>Instructor</th>
+                                    <th>Department</th>
+                                    <th>Students</th>
+                                    <th>Created</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% if courses %}
+                                    {% for course in courses %}
+                                    <tr>
+                                        <td>
+                                            <button type="button" class="btn btn-link" onclick="window.location.href='{{ url_for('admin_bp.view_course', course_code=course.course_code) }}'">
+                                                {{ course.course_code }}
+                                            </button>
+                                        </td>
+                                        <td>{{ course.course_name }}</td>
+                                        <td>{{ course.instructor.name }}</td>
+                                        <td>{{ course.instructor.department }}</td>
+                                        <td>
+                                            <span class="status-badge status-checked-in">
+                                                ✅ {{ course.students|length }} students
+                                            </span>
+                                        </td>
+                                        <td>{{ course.created_at.strftime('%Y-%m-%d %H:%M') if course.created_at else 'N/A' }}</td>
+                                    </tr>
+                                    {% endfor %}
+                                {% else %}
+                                    <tr>
+                                        <td colspan="6" class="no-data">No courses yet. Click "Create Course" to get started.</td>
+                                    </tr>
+                                {% endif %}
+                            </tbody>
+                        </table>
+                </div>
+            </div>
+        </div>
+        
+        <div class="back-button-container">
+            <a href="{{ url_for('admin_bp.admin_main') }}" class="btn btn-secondary">
+                Back to Dashboard
+            </a>
+        </div>
+    </main>
+    
+    <footer class="footer">
+        <div class="container">
+            <p>&copy; 2025 Sai University - Admin Portal</p>
+        </div>
+    </footer>
+
+    <script>
+        // Search functionality like in view_batch
+        document.getElementById('searchInput').addEventListener('input', function(e) {
+            const searchTerm = e.target.value.toLowerCase();
+            const tableRows = document.querySelectorAll('#coursesTable tbody tr');
+            
+            tableRows.forEach(row => {
+                if (row.querySelector('.no-data')) {
+                    return; // Skip the "no data" row
+                }
+                const text = row.textContent.toLowerCase();
+                if (text.includes(searchTerm)) {
+                    row.style.display = '';
+                } else {
+                    row.style.display = 'none';
+                }
+            });
+        });
+    </script>
+</body>
+</html>

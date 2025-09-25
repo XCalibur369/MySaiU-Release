@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Manage Staff - MySaiU</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/Asgard.css') }}">
+    <link rel="icon" href="{{ url_for('static', filename='icons/saiutitle.png') }}" type="image/png">
+    <style>
+        /* Make table wider on desktop, keep responsive on mobile */
+        @media (min-width: 768px) {
+            .table-responsive {
+                max-width: none !important;
+                width: 100% !important;
+                margin: 1rem 0;
+                padding: 0;
+                overflow-x: auto;
+                border-radius: 8px;
+                border: 1px solid rgba(255, 255, 255, 0.1);
+                display: flex;
+                justify-content: center;
+                margin-left: -1.5rem !important;
+                margin-right: -1.5rem !important;
+                width: calc(100% + 3rem) !important;
+            }
+            .table {
+                min-width: 700px;
+                font-size: 0.9rem;
+                margin: 0 auto;
+                width: auto;
+            }
+        }
+        
+        /* Mobile responsive */
+        @media (max-width: 767px) {
+            .table-responsive {
+                overflow-x: auto;
+                margin: 1rem 0;
+                padding: 0;
+                border-radius: 8px;
+                border: 1px solid rgba(255, 255, 255, 0.1);
+                display: flex;
+                justify-content: center;
+                margin-left: -1rem !important;
+                margin-right: -1rem !important;
+                width: calc(100% + 2rem) !important;
+            }
+            .table {
+                min-width: 600px;
+                font-size: 0.8rem;
+                margin: 0 auto;
+            }
+            .table th,
+            .table td {
+                padding: 0.4rem 0.6rem;
+                white-space: nowrap;
+                font-size: 0.75rem;
+            }
+        }
+        
+        /* Remove card width constraints for full table width */
+        .card {
+            max-width: none !important;
+            width: 100%;
+            overflow: visible;
+        }
+        
+        /* Ensure container doesn't constrain table */
+        .container {
+            max-width: none;
+            width: 95%;
+            margin: 0 auto;
+        }
+        
+        @media (min-width: 768px) {
+            .container {
+                width: 90%;
+            }
+        }
+        
+        @media (min-width: 1200px) {
+            .container {
+                width: 85%;
+                max-width: 1400px;
+            }
+        }
+    </style>
+</head>
+<body>
+    {% include 'admin/admin_header.html' %}
+    
+    <main class="main-content">
+        <div class="container">
+            <div class="card">
+                <div class="card-header">
+                    <h1 class="card-title">🧑‍🏫 Manage Staff</h1>
+                    <p class="card-subtitle">Add, edit, and manage staff members</p>
+                </div>
+                
+                <div class="staff-controls">
+                    <!-- Search and Filter Section -->
+                    <div class="search-filter-section">
+                        <div class="search-container">
+                            <input type="text" id="staffSearch" class="search-input" placeholder="Search staff by name, email, or ID...">
+                        </div>
+                        
+                        <div class="filter-container">
+                            <label for="filterBy" class="filter-label">Filter by:</label>
+                            <select id="filterBy" class="filter-dropdown">
+                                <option value="all">All Staff</option>
+                                <option value="department">Department</option>
+                                <option value="position">Position</option>
+                                <option value="status">Status</option>
+                                <option value="joinDate">Join Date</option>
+                            </select>
+                        </div>
+                    </div>
+                    
+                    <!-- Action Buttons -->
+                    <div class="action-buttons">
+                        <a href="{{ url_for('admin_bp.create_staff') }}" class="btn btn-primary">Add New Staff</a>
+                    </div>
+                    
+                    <!-- Staff List Table -->
+                    <div class="table-responsive">
+                        <table class="table">
+                            <thead>
+                                    <tr>
+                                        <th>Name</th>
+                                        <th>Email</th>
+                                        <th>Department</th>
+                                        <th>Courses</th>
+                                        <th>Actions</th>
+                                    </tr>
+                                </thead>
+                            <tbody>
+                                {% if staff_with_courses %}
+                                    {% for item in staff_with_courses %}
+                                    <tr>
+                                        <td>{{ item.staff.name }}</td>
+                                        <td>{{ item.staff.email }}</td>
+                                        <td>{{ item.staff.department }}</td>
+                                        <td>
+                                            {% if item.courses %}
+                                                {% for course in item.courses %}
+                                                    <span class="status-badge status-checked-in">{{ course.course_code }}</span>
+                                                {% endfor %}
+                                            {% else %}
+                                                <span class="status-badge status-pending">No courses assigned</span>
+                                            {% endif %}
+                                        </td>
+                                        <td>
+                                            <form method="POST" action="{{ url_for('admin_bp.delete_staff', staff_id=item.staff.id) }}" 
+                                                  style="display: inline;" onsubmit="return confirmDelete('{{ item.staff.name }}', {{ item.course_count }});">
+                                                <button type="submit" class="btn delete-btn" title="Delete Staff Member" 
+                                                        {% if item.course_count > 0 %}disabled style="opacity: 0.5; cursor: not-allowed;"{% endif %}>
+                                                    <img src="{{ url_for('static', filename='icons/trash.svg') }}" alt="Delete" width="16" height="16">
+                                                </button>
+                                            </form>
+                                            {% if item.course_count > 0 %}
+                                            <small style="color: #FF5722; display: block; margin-top: 0.25rem; font-size: 0.75rem;">
+                                                Cannot delete - has {{ item.course_count }} course(s)
+                                            </small>
+                                            {% endif %}
+                                        </td>
+                                    </tr>
+                                    {% endfor %}
+                                {% else %}
+                                    <tr>
+                                        <td colspan="5" class="no-data">No staff members found</td>
+                                    </tr>
+                                {% endif %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+                
+                <div style="text-align: center; margin-top: 2rem;">
+                    <a href="{{ url_for('admin_bp.admin_main') }}" class="btn btn-secondary">
+                        Back to Dashboard
+                    </a>
+                </div>
+            </div>
+        </div>
+    </main>
+    
+    <footer class="footer">
+        <div class="container">
+            <p>&copy; 2025 Sai University - Admin Portal</p>
+        </div>
+    </footer>
+    
+
+    
+    <script>
+        // Search functionality
+        document.getElementById('staffSearch').addEventListener('input', function(e) {
+            const searchTerm = e.target.value.toLowerCase();
+            // Add search logic here when staff data is available
+            console.log('Searching for:', searchTerm);
+        });
+        
+        // Filter functionality
+        document.getElementById('filterBy').addEventListener('change', function(e) {
+            const filterValue = e.target.value;
+            // Add filter logic here when staff data is available
+            console.log('Filtering by:', filterValue);
+        });
+        
+        // Confirm delete with course check
+        function confirmDelete(staffName, courseCount) {
+            if (courseCount > 0) {
+                alert(`Cannot delete ${staffName}. They are assigned to ${courseCount} course(s). Please reassign or delete their courses first.`);
+                return false;
+            }
+            return confirm(`Are you sure you want to delete staff member: ${staffName}?`);
+        }
+    </script>
+</body>
+</html>

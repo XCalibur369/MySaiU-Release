@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Staff Dashboard - MySaiU</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/Asgard.css') }}">
+    <link rel="icon" href="{{ url_for('static', filename='icons/saiutitle.png') }}" type="image/png">
+</head>
+<body>
+    {% include 'staff/staff_header.html' %}
+    
+    <main class="main-content">
+        <div class="container">
+            <div class="card" style="max-width: 800px;">
+                <div class="card-header">
+                    <h1 class="card-title">Staff Dashboard</h1>
+                    <p class="card-subtitle">Welcome, {{ user_email }}</p>
+                </div>
+            </div>
+            
+            <div class="menu-grid">
+                <div class="menu-card">
+                    <div class="menu-icon">🏫</div>
+                    <h3 class="menu-title">MyClasses</h3>
+                    <p class="menu-description">Manage your courses</p>
+                    <a href="{{ url_for('staff_bp.manage_classes') }}" class="btn">Manage Classes</a>
+                </div>
+                
+                <div class="menu-card">
+                    <div class="menu-icon">🍽️</div>
+                    <h3 class="menu-title">MyLunch</h3>
+                    <p class="menu-description">Check in to the cafeteria</p>
+                    <a href="{{ url_for('student_bp.lunch_scanner') }}" class="btn">Lunch Scanner</a>
+                </div>
+                
+             <!--   <div class="menu-card">
+                    <div class="menu-icon">👨‍🎓</div>
+                    <h3 class="menu-title">Student Management</h3>
+                    <p class="menu-description">View student profiles and progress</p>
+                    <a href="#" class="btn">View Students</a>
+                </div>
+                
+                <div class="menu-card">
+                    <div class="menu-icon">📊</div>
+                    <h3 class="menu-title">Reports</h3>
+                    <p class="menu-description">Generate class and student reports</p>
+                    <a href="{{ url_for('staff_bp.staff_reports') }}" class="btn">View Reports</a>
+                </div>
+                
+                <div class="menu-card">
+                    <div class="menu-icon">📅</div>
+                    <h3 class="menu-title">Schedule</h3>
+                    <p class="menu-description">View your teaching calendar</p>
+                    <a href="#" class="btn">View Schedule</a>
+                </div>
+                
+                <div class="menu-card">
+                    <div class="menu-icon">📋</div>
+                    <h3 class="menu-title">Attendance</h3>
+                    <p class="menu-description">Manage student attendance</p>
+                    <a href="#" class="btn">Attendance</a>
+                </div> -->
+            </div>
+        </div>
+    </main>
+    
+    <footer class="footer">
+        <div class="container">
+            <p>&copy; 2025 Sai University - Staff Portal</p>
+        </div>
+    </footer>
+</body>
+</html>

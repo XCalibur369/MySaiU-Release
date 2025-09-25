@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin Dashboard - MySaiU</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/Asgard.css') }}">
+    <link rel="icon" href="{{ url_for('static', filename='icons/saiutitle.png') }}" type="image/png">
+</head>
+<body>
+    {% include 'admin/admin_header.html' %}
+    
+    <main class="main-content">
+        <div class="container">
+            <div class="card" style="max-width: 800px;">
+                <div class="card-header">
+                    <h1 class="card-title">Admin Dashboard</h1>
+                    <p class="card-subtitle">Welcome, {{ user_email }}</p>
+                </div>
+            </div>
+            
+            <div class="menu-grid">
+                <div class="menu-card">
+                    <div class="menu-icon">🧑‍🏫</div>
+                    <h3 class="menu-title">Manage Staff</h3>
+                    <p class="menu-description">Manage staff accounts</p>
+                    <a href="{{ url_for('admin_bp.manage_staff') }}" class="btn">Manage Staff</a>
+                </div>
+
+                <div class="menu-card">
+                    <div class="menu-icon">🍽️</div>
+                    <h3 class="menu-title">Manage Lunch Batches</h3>
+                    <p class="menu-description">Create and manage lunch batches</p>
+                    <a href="{{ url_for('admin_bp.lunch_batches') }}" class="btn">Manage Lunch Batches</a>
+                </div>
+
+             <!--   <div class="menu-card">
+                    <div class="menu-icon">📱</div>
+                    <h3 class="menu-title">My Lunch Scanner</h3>
+                    <p class="menu-description">Join lunch batches as admin</p>
+                    <a href="{{ url_for('student_bp.lunch_scanner') }}" class="btn">Lunch Scanner</a>
+                </div>-->
+                                
+            <!--    <div class="menu-card">
+                    <div class="menu-icon">🎓</div>
+                    <h3 class="menu-title">Manage Students</h3>
+                    <p class="menu-description">Manage student accounts</p>
+                    <a href="#" class="btn">Manage Students</a>
+                </div> -->
+                
+                <div class="menu-card">
+                    <div class="menu-icon">➕</div>
+                    <h3 class="menu-title">Create Course</h3>
+                    <p class="menu-description">Add new courses to the system</p>
+                    <a href="{{ url_for('admin_bp.create_course') }}" class="btn">Create Course</a>
+                </div>
+                
+                <div class="menu-card">
+                    <div class="menu-icon">📚</div>
+                    <h3 class="menu-title">Manage Courses</h3>
+                    <p class="menu-description">View and manage all courses</p>
+                    <a href="{{ url_for('admin_bp.manage_courses') }}" class="btn">Manage Courses</a>
+                </div>
+            </div>
+        </div>
+    </main>
+    
+    <footer class="footer">
+        <div class="container">
+            <p>&copy; 2025 Sai University - Admin Portal</p>
+        </div>
+    </footer>
+</body>
+</html>

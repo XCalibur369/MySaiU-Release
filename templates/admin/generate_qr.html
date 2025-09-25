@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>QR Code - MySaiU</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/Asgard.css') }}">
+    <link rel="icon" href="{{ url_for('static', filename='icons/saiutitle.png') }}" type="image/png">
+</head>
+<body>
+    {% include 'admin/admin_header.html' %}
+    
+    <main class="main-content">
+        <div class="container">
+            <div style="text-align: center; max-width: 600px; margin: 0 auto;">
+                <h1 style="color: white; margin-bottom: 2rem; font-size: 2rem; font-weight: 700; letter-spacing: -0.5px;">QR Code</h1>
+                <p style="color: #cccccc; margin-bottom: 3rem; font-size: 1rem;">{{ date.strftime('%B %d, %Y') }}</p>
+                
+                <!-- QR Code Display -->
+                <div style="margin: 2rem 0;">
+                    <img src="data:image/png;base64,{{ qr_code }}" 
+                         alt="Daily QR Code" 
+                         style="max-width: 350px; width: 100%; border-radius: 12px;">
+                </div>
+                
+                <!-- Code Display -->
+                <div style="margin: 1.5rem 0;">
+                    <code style="font-size: 1rem; font-weight: 600; color: white; background: rgba(255,255,255,0.1); padding: 1rem 2rem; border-radius: 8px; display: inline-block; letter-spacing: 2px;">{{ daily_code }}</code>
+                    <button type="button" onclick="copyCode()" style="background: none; border: none; color: white; font-size: 1rem; margin-left: 0.5rem; cursor: pointer; vertical-align: middle;" title="Copy code">
+                        📋
+                    </button>
+                </div>
+                
+                <!-- Action Buttons -->
+                <div style="margin: 1.5rem 0; text-align: center;">
+                    <button type="button" class="btn" onclick="printQR()" style="font-size: 1rem;">🖨️ Print QR Code</button>
+                </div>
+            </div>
+            
+            <div style="text-align: center; margin-top: 1rem;">
+                <a href="{{ url_for('admin_bp.lunch_batches') }}" class="btn btn-secondary">
+                    Back to Manage Lunch
+                </a>
+            </div>
+        </div>
+    </main>
+    
+    <footer class="footer">
+        <div class="container">
+            <p>&copy; 2025 Sai University - Admin Portal</p>
+        </div>
+    </footer>
+    
+    <script>
+        function copyCode() {
+            const code = '{{ daily_code }}';
+            navigator.clipboard.writeText(code).then(() => {
+                alert('Daily code copied to clipboard!');
+            }).catch(err => {
+                console.error('Could not copy text: ', err);
+                // Fallback for older browsers
+                const textArea = document.createElement('textarea');
+                textArea.value = code;
+                document.body.appendChild(textArea);
+                textArea.select();
+                document.execCommand('copy');
+                document.body.removeChild(textArea);
+                alert('Daily code copied to clipboard!');
+            });
+        }
+        
+        function printQR() {
+            // Create a new window with just the QR code for printing
+            const printWindow = window.open('', '_blank');
+            const qrImage = document.querySelector('img[alt="Daily QR Code"]');
+            const code = '{{ daily_code }}';
+            const date = '{{ date.strftime("%B %d, %Y") }}';
+            
+            printWindow.document.write(`
+                <html>
+                <head>
+                    <title>QR Code - ${date}</title>
+                    <style>
+                        body { 
+                            text-align: center; 
+                            font-family: Arial, sans-serif; 
+                            margin: 1rem;
+                            padding: 0;
+                        }
+                        .qr-container {
+                            display: flex;
+                            flex-direction: column;
+                            align-items: center;
+                            justify-content: center;
+                            min-height: 90vh;
+                        }
+                        img { 
+                            width: 600px;
+                            height: 600px;
+                            border: 3px solid #333; 
+                            border-radius: 12px;
+                            margin: 1rem 0;
+                        }
+                        .code { 
+                            font-size: 2rem; 
+                            font-weight: bold; 
+                            margin: 1.5rem 0;
+                            letter-spacing: 3px;
+                        }
+                        .date { 
+                            font-size: 1.5rem; 
+                            color: #666; 
+                            margin: 1rem 0;
+                        }
+                        h1 {
+                            font-size: 2.5rem;
+                            margin: 1rem 0;
+                        }
+                        @media print {
+                            body { margin: 0; }
+                            .qr-container { min-height: 100vh; }
+                            img { 
+                                width: 500px !important;
+                                height: 500px !important;
+                            }
+                        }
+                    </style>
+                </head>
+                <body>
+                    <div class="qr-container">
+                        <h1>Lunch QR Code</h1>
+                        <div class="date">${date}</div>
+                        <img src="${qrImage.src}" alt="Daily QR Code">
+                        <div class="code">Code: ${code}</div>
+                    </div>
+                </body>
+                </html>
+            `);
+            printWindow.document.close();
+            printWindow.print();
+        }
+        
+        // Auto-refresh when daily reset occurs (check every 30 seconds)
+        let lastKnownCode = '{{ daily_code }}';
+        
+        function checkForCodeUpdate() {
+            fetch('{{ url_for("admin_bp.generate_qr_page") }}')
+                .then(response => response.text())
+                .then(html => {
+                    // Extract the code from the response (simple regex match)
+                    const codeMatch = html.match(/font-weight: 600[^>]*>([^<]+)</);
+                    if (codeMatch && codeMatch[1] !== lastKnownCode) {
+                        // Code has changed, reload the page
+                        location.reload();
+                    }
+                })
+                .catch(error => {
+                    console.log('Auto-refresh check failed:', error);
+                });
+        }
+        
+        // Check for updates every 30 seconds
+        setInterval(checkForCodeUpdate, 30000);
+    </script>
+</body>
+</html>

@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Unauthorized Access - Heimdall Alpha</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/Asgard.css') }}">
+    <link rel="icon" href="{{ url_for('static', filename='icons/saiutitle.png') }}" type="image/png">
+</head>
+<body>
+    <main class="main-content">
+        <div class="container">
+            <div class="error-container">
+                <div class="error-icon">🚫</div>
+                <h1 class="error-title">Access Denied</h1>
+                <p class="error-message">
+                    You do not have permission to access this page.
+                </p>
+                <div class="error-actions">
+                    <a href="{{ url_for('landing') }}" class="btn">Go to Home</a>
+                    {% if session.user_email %}
+                        {% if session.user_role == 'admin' %}
+                            <a href="{{ url_for('admin_bp.admin_main') }}" class="btn btn-secondary">Go to Dashboard</a>
+                        {% elif session.user_role == 'staff' %}
+                            <a href="{{ url_for('staff_bp.staff_main') }}" class="btn btn-secondary">Go to Dashboard</a>
+                        {% elif session.user_role == 'student' %}
+                            <a href="{{ url_for('student_bp.student_main') }}" class="btn btn-secondary">Go to Dashboard</a>
+                        {% endif %}
+                    {% else %}
+                        <a href="{{ url_for('auth.login') }}" class="btn btn-secondary">Sign In</a>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </main>
+    
+
+</body>
+</html>

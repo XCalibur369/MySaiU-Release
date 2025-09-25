@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Student Dashboard - MySaiU</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/Asgard.css') }}">
+    <link rel="icon" href="{{ url_for('static', filename='icons/saiutitle.png') }}" type="image/png">
+</head>
+<body>
+    {% include 'students/student_header.html' %}
+    
+    <main class="main-content">
+        <div class="container">
+            <div class="card" style="max-width: 800px;">
+                <div class="card-header">
+                    <h1 class="card-title">Student Dashboard</h1>
+                    <p class="card-subtitle">Welcome, {{ user_email }}</p>
+                </div>
+            </div>
+            
+            <div class="menu-grid">
+                <!-- Lunch Scanner as first priority -->
+                <div class="menu-card">
+                    <div class="menu-icon">🍽️</div>
+                    <h3 class="menu-title">MyLunch</h3>
+                    <p class="menu-description">Check in to your lunch slot</p>
+                    <a href="{{ url_for('student_bp.lunch_scanner') }}" class="btn">Start Lunch</a>
+                </div>
+
+                <div class="menu-card">
+                    <div class="menu-icon">📋</div>
+                    <h3 class="menu-title">MyAttendance</h3>
+                    <p class="menu-description">Check your attendance records</p>
+                    <a href="{{ url_for('student_bp.my_attendance') }}" class="btn">Attendance</a>
+                </div>
+
+                <div class="menu-card">
+                    <div class="menu-icon">📓</div>
+                    <h3 class="menu-title">My Courses</h3>
+                    <p class="menu-description">View your enrolled courses and check in</p>
+                    <a href="{{ url_for('student_bp.view_courses') }}" class="btn">View Courses</a>
+                </div>
+
+                <div class="menu-card">
+                    <div class="menu-icon">�</div>
+                    <h3 class="menu-title">My Grades</h3>
+                    <p class="menu-description">View your academic grades</p>
+                    <a href="{{ url_for('student_bp.view_grades') }}" class="btn">View Grades</a>
+                </div>
+                
+            </div>
+        </div>
+    </main>
+    
+    <footer class="footer">
+        <div class="container">
+            <p>&copy; 2025 Sai University - Student Portal</p>
+        </div>
+    </footer>
+</body>
+</html>

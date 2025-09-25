@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Check In - {{ course.course_name }} - MySaiU</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/Asgard.css') }}">
+    <link rel="icon" href="{{ url_for('static', filename='icons/saiutitle.png') }}" type="image/png">
+    <style>
+        .course-info {
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 12px;
+            padding: 1.5rem;
+            margin-bottom: 2rem;
+            text-align: center;
+        }
+        
+        .course-title {
+            font-size: 1.5rem;
+            font-weight: bold;
+            margin-bottom: 0.5rem;
+            color: #fff;
+        }
+        
+        .course-code {
+            background: rgba(76, 175, 80, 0.2);
+            color: #4CAF50;
+            padding: 0.5rem 1rem;
+            border-radius: 20px;
+            font-size: 1rem;
+            font-weight: bold;
+            display: inline-block;
+            margin-bottom: 1rem;
+        }
+        
+        .attendance-status {
+            background: rgba(255, 255, 255, 0.1);
+            padding: 1rem;
+            border-radius: 8px;
+            margin: 1rem 0;
+            text-align: center;
+        }
+        
+        .status-active {
+            color: #4CAF50;
+            font-weight: bold;
+        }
+        
+        .status-inactive {
+            color: #f44336;
+            font-weight: bold;
+        }
+        
+        .scan-button {
+            background: linear-gradient(135deg, #4CAF50, #45a049);
+            color: white;
+            border: none;
+            padding: 1rem 2rem;
+            font-size: 1.1rem;
+            font-weight: bold;
+            border-radius: 8px;
+            cursor: pointer;
+            width: 100%;
+            margin: 1rem 0;
+        }
+        
+        .scan-button:hover {
+            opacity: 0.9;
+        }
+        
+        .scan-button:disabled {
+            background: #666;
+            cursor: not-allowed;
+        }
+        
+        .waiting-section {
+            text-align: center;
+            padding: 2rem;
+            color: rgba(255, 255, 255, 0.7);
+        }
+        
+        .waiting-icon {
+            font-size: 4rem;
+            margin-bottom: 1rem;
+            opacity: 0.7;
+        }
+    </style>
+</head>
+<body>
+    {% include 'students/student_header.html' %}
+    
+    <main class="main-content">
+        <div class="container">
+            <div class="card">
+                <div class="card-header">
+                    <h1 class="card-title">📱 Check In</h1>
+                    <p class="card-subtitle">Mark your attendance for today's class</p>
+                </div>
+                
+                <div class="course-info">
+                    <div class="course-title">{{ course.course_name }}</div>
+                    <div class="course-code">{{ course.course_code }}</div>
+                    <p style="color: rgba(255, 255, 255, 0.8); margin: 0;">
+                        <strong>Student:</strong> {{ enrollment.name }}<br>
+                        <strong>PRN:</strong> {{ enrollment.prn }}
+                    </p>
+                </div>
+                
+                <div class="attendance-status">
+                    {% if active_session %}
+                    <p class="status-active">✅ Attendance session is active!</p>
+                    <p style="color: rgba(255, 255, 255, 0.7); margin: 0;">
+                        Session started at {{ active_session.started_at.strftime('%I:%M %p') }}
+                    </p>
+                    {% else %}
+                    <p class="status-inactive">❌ No active attendance session</p>
+                    <p style="color: rgba(255, 255, 255, 0.7); margin: 0;">
+                        The instructor has not started attendance for today
+                    </p>
+                    {% endif %}
+                </div>
+                
+                {% if active_session %}
+                <div class="scanner-section">
+                    <button type="button" class="scan-button" onclick="openCourseScanner('{{ course.course_code }}', '{{ course.course_name }}')">
+                        📱 Scan QR Code to Check In
+                    </button>
+                    <p style="color: rgba(255, 255, 255, 0.7); text-align: center; margin: 1rem 0;">
+                        Point your camera at the QR code shown by your instructor
+                    </p>
+                </div>
+                {% else %}
+                <div class="waiting-section">
+                    <div class="waiting-icon">⏳</div>
+                    <p><strong>Waiting for instructor...</strong></p>
+                    <p>The instructor needs to start the attendance session first.</p>
+                    <button type="button" class="btn btn-secondary" onclick="location.reload()">
+                        🔄 Refresh Page
+                    </button>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+        
+        <div class="back-button-container">
+            <a href="{{ url_for('student_bp.view_courses') }}" class="btn btn-secondary">
+                Back to My Courses
+            </a>
+        </div>
+    </main>
+    
+    <!-- QR Scanner Modal (same as lunch scanner) -->
+    <div id="scannerModal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3 id="modalTitle">Scan QR Code</h3>
+                <button type="button" class="close-btn" onclick="closeCourseScanner()">&times;</button>
+            </div>
+            
+            <div class="modal-body">
+                <div id="cameraContainer" class="camera-container">
+                    <video id="videoElement" class="camera-video" autoplay playsinline></video>
+                    <canvas id="canvasElement" class="camera-canvas" style="display: none;"></canvas>
+                    <div class="camera-overlay">
+                        <div class="scanner-frame"></div>
+                        <p class="scanner-instruction">Point camera at QR code</p>
+                    </div>
+                </div>
+                
+                <form id="scanForm" class="scan-form">
+                    <div class="input-group">
+                        <label for="qrCode">Or enter code manually:</label>
+                        <input type="text" id="qrCode" name="qrCode" class="qr-input" 
+                               placeholder="Scan QR code or paste here..." autocomplete="off">
+                    </div>
+                    <button type="submit" class="btn btn-primary">✅ Submit Attendance</button>
+                </form>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Feedback Overlay -->
+    <div id="feedbackOverlay" class="feedback-overlay">
+        <div id="feedbackIcon" class="feedback-icon"></div>
+    </div>
+    
+    <footer class="footer">
+        <div class="container">
+            <p>&copy; 2025 Sai University - Student Portal</p>
+        </div>
+    </footer>
+
+    <!-- Include required libraries -->
+    <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>
+    <script src="{{ url_for('static', filename='js/course-scanner.js') }}"></script>
+</body>
+</html>

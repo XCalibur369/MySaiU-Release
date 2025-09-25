@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>User Management - MySaiU</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/Asgard.css') }}">
+    <link rel="icon" href="{{ url_for('static', filename='icons/saiutitle.png') }}" type="image/png">
+</head>
+<body>
+    {% include 'admin/admin_header.html' %}
+    
+    <main class="main-content">
+        <div class="container">
+            <div class="card">
+                <div class="card-header">
+                    <h1 class="card-title">👥 User Management</h1>
+                    <p class="card-subtitle">Manage system users, roles, and course enrollments</p>
+                </div>
+                
+                {% if stats %}
+                    <!-- User Statistics -->
+                    <div class="checkin-stats">
+                        <div class="stats-grid">
+                            <div class="stat-item">
+                                <span class="stat-number">{{ stats.total_users }}</span>
+                                <span class="stat-label">Total Users</span>
+                            </div>
+                            <div class="stat-item">
+                                <span class="stat-number checked-in">{{ stats.students }}</span>
+                                <span class="stat-label">Students</span>
+                            </div>
+                            <div class="stat-item">
+                                <span class="stat-number">{{ stats.staff }}</span>
+                                <span class="stat-label">Staff</span>
+                            </div>
+                            <div class="stat-item">
+                                <span class="stat-number">{{ stats.admins }}</span>
+                                <span class="stat-label">Admins</span>
+                            </div>
+                            <div class="stat-item">
+                                <span class="stat-number">{{ stats.total_courses }}</span>
+                                <span class="stat-label">Total Courses</span>
+                            </div>
+                            <div class="stat-item">
+                                <span class="stat-number">{{ stats.total_enrollments }}</span>
+                                <span class="stat-label">Course Enrollments</span>
+                            </div>
+                        </div>
+                    </div>
+                {% endif %}
+                
+                <!-- User Controls -->
+                <div class="batch-controls">
+                    <div class="search-filter-section">
+                        <div class="search-container">
+                            <input type="text" id="searchInput" placeholder="Search by email..." class="search-input">
+                        </div>
+                        
+                        <div class="action-buttons">
+                            <select id="roleFilter" class="btn" onchange="filterTable()">
+                                <option value="">All Roles</option>
+                                <option value="admin">Admin</option>
+                                <option value="staff">Staff</option>
+                                <option value="student">Student</option>
+                            </select>
+                            <button onclick="exportUsers()" class="btn">📊 Export Users</button>
+                        </div>
+                    </div>
+                </div>
+                
+                {% if users %}
+                    <div class="table-responsive">
+                        <table class="table" id="usersTable">
+                            <thead>
+                                <tr>
+                                    <th>Email</th>
+                                    <th>Role</th>
+                                    <th>Name/Details</th>
+                                    <th>Department</th>
+                                    <th>Courses/Enrollments</th>
+                                    <th>Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for user in users %}
+                                <tr data-role="{{ user.role }}">
+                                    <td>{{ user.email }}</td>
+                                    <td>
+                                        {% if user.role == 'admin' %}
+                                            <span class="status-badge status-checked-in">ADMIN</span>
+                                        {% elif user.role == 'staff' %}
+                                            <span class="status-badge status-pending">STAFF</span>
+                                        {% else %}
+                                            <span class="status-badge">STUDENT</span>
+                                        {% endif %}
+                                    </td>
+                                    <td>
+                                        {% if user.role == 'staff' and user.staff_info %}
+                                            <strong>{{ user.staff_info.name }}</strong>
+                                        {% elif user.role == 'student' and user.courses %}
+                                            <strong>{{ user.courses[0].student_name if user.courses[0].student_name else 'Student' }}</strong>
+                                            {% if user.courses[0].prn %}
+                                                <br><small>PRN: {{ user.courses[0].prn }}</small>
+                                            {% endif %}
+                                        {% else %}
+                                            <em>No additional info</em>
+                                        {% endif %}
+                                    </td>
+                                    <td>
+                                        {% if user.role == 'staff' and user.staff_info %}
+                                            {{ user.staff_info.department }}
+                                        {% else %}
+                                            -
+                                        {% endif %}
+                                    </td>
+                                    <td>
+                                        {% if user.courses %}
+                                            {% for course in user.courses %}
+                                                <div style="margin: 2px 0; padding: 2px 6px; background: rgba(255, 255, 255, 0.05); border-radius: 4px; font-size: 0.85rem;">
+                                                    <strong>{{ course.code }}</strong><br>
+                                                    <small>{{ course.name }}</small>
+                                                    {% if course.role %}
+                                                        <br><em>({{ course.role }})</em>
+                                                    {% endif %}
+                                                </div>
+                                            {% endfor %}
+                                        {% else %}
+                                            <em>No courses</em>
+                                        {% endif %}
+                                    </td>
+                                    <td>
+                                        <button class="btn" onclick="viewUser('{{ user.email }}')">View</button>
+                                        {% if user.role != 'admin' %}
+                                            <button class="btn delete-btn" onclick="deleteUser('{{ user.email }}')" title="Delete User">
+                                                <img src="{{ url_for('static', filename='icons/trash.svg') }}" alt="Delete" width="16" height="16">
+                                            </button>
+                                        {% endif %}
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                {% else %}
+                    <div class="table-responsive">
+                        <table class="table">
+                            <thead>
+                                <tr>
+                                    <th>Email</th>
+                                    <th>Role</th>
+                                    <th>Name/Details</th>
+                                    <th>Department</th>
+                                    <th>Courses/Enrollments</th>
+                                    <th>Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr>
+                                    <td colspan="6" class="no-data">No users found in the system.</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                {% endif %}
+                
+                <div class="back-button-container">
+                    <a href="{{ url_for('admin_bp.admin_main') }}" class="btn btn-secondary">
+                        Back to Dashboard
+                    </a>
+                </div>
+            </div>
+        </div>
+    </main>
+    
+    <footer class="footer">
+        <div class="container">
+            <p>&copy; 2025 Sai University - Admin Portal</p>
+        </div>
+    </footer>
+
+    <script>
+        // Combined search and filter functionality
+        function filterTable() {
+            const roleFilter = document.getElementById('roleFilter').value.toLowerCase();
+            const searchFilter = document.getElementById('searchInput').value.toLowerCase();
+            const tableRows = document.querySelectorAll('#usersTable tbody tr');
+            
+            tableRows.forEach(row => {
+                const role = row.getAttribute('data-role')?.toLowerCase() || '';
+                const text = row.textContent.toLowerCase();
+                
+                const roleMatch = !roleFilter || role === roleFilter;
+                const searchMatch = !searchFilter || text.includes(searchFilter);
+                
+                if (roleMatch && searchMatch) {
+                    row.style.display = '';
+                } else {
+                    row.style.display = 'none';
+                }
+            });
+        }
+        
+        // Search functionality
+        document.getElementById('searchInput').addEventListener('input', filterTable);
+        
+        function viewUser(email) {
+            // Future implementation for viewing user details
+            alert('View user details for: ' + email);
+        }
+        
+        function deleteUser(email) {
+            if (confirm('Are you sure you want to delete user: ' + email + '?')) {
+                // Future implementation for user deletion
+                alert('Delete functionality will be implemented here for: ' + email);
+            }
+        }
+        
+        // Export functionality
+        function exportUsers() {
+            const table = document.getElementById('usersTable');
+            const rows = table.querySelectorAll('tbody tr:not([style*="display: none"])');
+            let csvContent = '';
+            
+            // Add headers
+            csvContent += 'Email,Role,Name,Department,Courses\n';
+            
+            // Add data rows
+            rows.forEach(row => {
+                const cells = row.querySelectorAll('td');
+                if (cells.length > 0 && !row.querySelector('.no-data')) {
+                    const email = cells[0].textContent.trim();
+                    const role = cells[1].textContent.trim();
+                    const name = cells[2].textContent.trim().replace(/\n/g, ' ').replace(/,/g, ';');
+                    const department = cells[3].textContent.trim();
+                    const courses = cells[4].textContent.trim().replace(/\n/g, ' ').replace(/,/g, ';');
+                    
+                    csvContent += `"${email}","${role}","${name}","${department}","${courses}"\n`;
+                }
+            });
+            
+            // Create and download the file
+            const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+            const link = document.createElement('a');
+            if (link.download !== undefined) {
+                const url = URL.createObjectURL(blob);
+                link.setAttribute('href', url);
+                link.setAttribute('download', 'users_export.csv');
+                link.style.visibility = 'hidden';
+                document.body.appendChild(link);
+                link.click();
+                document.body.removeChild(link);
+            }
+        }
+    </script>
+</body>
+</html>
+                            <h3 class="menu-title">User Reports</h3>
+                            <p class="menu-description">Generate user analytics</p>
+                            <a href="#" class="btn">Reports</a>
+                        </div>
+                    </div>
+                    
+                    <a href="{{ url_for('admin_bp.admin_main') }}" class="btn btn-secondary">
+                        Back to Dashboard
+                    </a>
+                </div>
+            </div>
+        </div>
+    </main>
+    
+    <footer class="footer">
+        <div class="container">
+            <p>&copy; 2025 Sai University - Admin Portal</p>
+        </div>
+    </footer>
+</body>
+</html>

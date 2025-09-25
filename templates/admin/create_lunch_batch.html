@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Create Lunch Batch - MySaiU</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/Asgard.css') }}">
+    <link rel="icon" href="{{ url_for('static', filename='icons/saiutitle.png') }}" type="image/png">
+</head>
+<body>
+    {% include 'admin/admin_header.html' %}
+    
+    <main class="main-content">
+        <div class="container">
+            <div class="card" style="max-width: 600px;">
+                <div class="card-header">
+                    <h1 class="card-title">🍽️ Create New Lunch Batch</h1>
+                </div>
+                
+                <form method="POST" enctype="multipart/form-data" class="batch-form">
+                    <div class="form-group">
+                        <label for="batch_name" class="form-label">Batch Name</label>
+                        <input type="text" id="batch_name" name="batch_name" class="form-input" required 
+                               placeholder="e.g., Batch A, Morning Batch, Add Drop Period 1, etc.">
+                        <small class="form-help">
+                            Batches named, 'Add Drop Period X', will be deleted after 2 weeks<br>
+                        </small>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="start_time" class="form-label">Start Time</label>
+                        <input type="time" id="start_time" name="start_time" class="form-input" required>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="end_time" class="form-label">End Time</label>
+                        <input type="time" id="end_time" name="end_time" class="form-input" required>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="max_students" class="form-label">Maximum Students</label>
+                        <input type="number" id="max_students" name="max_students" class="form-input" required 
+                               min="1" max="500" placeholder="Enter maximum number of students">
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="csv_file" class="form-label">Import Members (CSV File)</label>
+                        <input type="file" id="csv_file" name="csv_file" class="form-input" accept=".csv" required>
+                        <small class="form-help">Upload a CSV file consisting of batch members under the column, 'Email'</small>
+                    </div>
+                    
+                    <div class="form-actions">
+                        <button type="submit" class="btn btn-primary">Create Lunch Batch</button>
+                        <a href="{{ url_for('admin_bp.lunch_batches') }}" class="btn btn-secondary">Cancel</a>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </main>
+    
+    <footer class="footer">
+        <div class="container">
+            <p>&copy; 2025 Sai University - Admin Portal</p>
+        </div>
+    </footer>
+    
+
+    
+    <script>
+        // Form validation
+        document.querySelector('.batch-form').addEventListener('submit', function(e) {
+            const batchName = document.getElementById('batch_name').value.trim();
+            const startTime = document.getElementById('start_time').value;
+            const endTime = document.getElementById('end_time').value;
+            const maxStudents = document.getElementById('max_students').value;
+            
+            if (!batchName || !startTime || !endTime || !maxStudents) {
+                e.preventDefault();
+                alert('Please fill in all required fields.');
+                return false;
+            }
+            
+            const csvFile = document.getElementById('csv_file').files[0];
+            if (!csvFile) {
+                e.preventDefault();
+                alert('Please select a CSV file to import batch members.');
+                return false;
+            }
+            
+            // Validate file type
+            if (!csvFile.name.toLowerCase().endsWith('.csv')) {
+                e.preventDefault();
+                alert('Please select a valid CSV file.');
+                return false;
+            }
+            
+            // Validate time range
+            if (startTime >= endTime) {
+                e.preventDefault();
+                alert('End time must be after start time.');
+                return false;
+            }
+            
+            // Validate max students
+            const maxStudentsNum = parseInt(maxStudents);
+            if (maxStudentsNum < 1 || maxStudentsNum > 500) {
+                e.preventDefault();
+                alert('Maximum students must be between 1 and 500.');
+                return false;
+            }
+            
+            return true;
+        });
+        
+        // Auto-populate end time when start time is selected (40 minutes later)
+        document.getElementById('start_time').addEventListener('change', function() {
+            const startTime = this.value;
+            const endTimeInput = document.getElementById('end_time');
+            
+            if (startTime && !endTimeInput.value) {
+                const [hours, minutes] = startTime.split(':');
+                const startMinutes = parseInt(hours) * 60 + parseInt(minutes);
+                const endMinutes = startMinutes + 40; // 40 minutes later
+                const endHours = Math.floor(endMinutes / 60).toString().padStart(2, '0');
+                const endMins = (endMinutes % 60).toString().padStart(2, '0');
+                endTimeInput.value = `${endHours}:${endMins}`;
+            }
+        });
+        
+        // Show file name when selected
+        document.getElementById('csv_file').addEventListener('change', function() {
+            const fileName = this.files[0] ? this.files[0].name : '';
+            if (fileName) {
+                console.log('Selected file:', fileName);
+            }
+        });
+    </script>
+</body>
+</html>

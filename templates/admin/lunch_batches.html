@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Manage Lunch Batches - MySaiU</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/Asgard.css') }}">
+    <link rel="icon" href="{{ url_for('static', filename='icons/saiutitle.png') }}" type="image/png">
+</head>
+<body>
+    {% include 'admin/admin_header.html' %}
+    
+    <main class="main-content">
+        <div class="container">
+            <div class="card" style="max-width: 800px;">
+                <div class="card-header">
+                    <h1 class="card-title">🍽️ Manage Lunch Batches</h1>
+                    <p class="card-subtitle">Create and manage lunch batches</p>
+                </div>
+            </div>
+            
+            
+            <!-- Master Count Statistics -->
+            <div class="checkin-stats">
+                <div class="stats-grid">
+                    <div class="stat-item">
+                        <span class="stat-number checked-in">{{ total_checked_in_across_all_batches }}</span>
+                        <span class="stat-label">Total Check-ins</span>
+                    </div>
+                    <div class="stat-item">
+                        <span class="stat-number">{{ total_students_across_all_batches }}</span>
+                        <span class="stat-label">Total Students</span>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="menu-grid">
+                <!-- Create New Batch Card -->
+                <div class="menu-card create-batch-card">
+                    <div class="menu-icon">➕</div>
+                    <h3 class="menu-title">Create New Batch</h3>
+                    <p class="menu-description">Add a new lunch batch</p>
+                    <a href="{{ url_for('admin_bp.create_lunch_batch') }}" class="btn">Create Batch</a>
+                </div>
+                
+                <!-- Daily Reset Card -->
+                <div class="menu-card reset-card">
+                    <div class="menu-icon">🔄</div>
+                    <h3 class="menu-title">Manual Reset</h3>
+                    <p class="menu-description">Reset all batch statuses</p>
+                    <button type="button" class="btn btn-warning" onclick="resetDailyStatus()">Reset Today</button>
+                </div>
+                
+                <!-- Generate QR Code Card -->
+                <div class="menu-card qr-card">
+                    <div class="menu-icon">📱</div>
+                    <h3 class="menu-title">Generate QR Code</h3>
+                    <p class="menu-description">Create QR code for lunch</p>
+                    <a href="{{ url_for('admin_bp.generate_qr_page') }}" class="btn">Generate QR</a>
+                </div>
+                
+                <!-- Existing Batches from Database -->
+                {% if batches %}
+                    {% for batch in batches %}
+                    <div class="menu-card">
+                        <div class="menu-icon">⏰</div>
+                        <h3 class="menu-title">{{ batch.batch_name }}</h3>
+                        <p class="menu-description">
+                            Time: {{ batch.start_time.strftime('%H:%M') }} - {{ batch.end_time.strftime('%H:%M') }}
+                            <br>Members: {{ batch.members|length }}
+                            <br>Checked In: {{ batch.checked_in_count }}
+                        </p>
+                        <div class="batch-actions">
+                            <a href="{{ url_for('admin_bp.view_batch', batch_id=batch.id) }}" class="btn btn-secondary">View</a>
+                            <a href="{{ url_for('admin_bp.delete_batch', batch_id=batch.id) }}" class="btn btn-danger" onclick="return confirm('Are you sure you want to delete this batch?')">Delete</a>
+                        </div>
+                    </div>
+                    {% endfor %}
+                {% else %}
+                    <div class="menu-card">
+                        <div class="menu-icon">🕸️</div>
+                        <h3 class="menu-title">No Batches Yet</h3>
+                        <p class="menu-description">Create a batch</p>
+                    </div>
+                {% endif %}
+            </div>
+            
+            <div style="text-align: center; margin-top: 2rem;">
+                <a href="{{ url_for('admin_bp.admin_main') }}" class="btn btn-secondary">
+                    Back to Dashboard
+                </a>
+            </div>
+        </div>
+    </main>
+    
+    <footer class="footer">
+        <div class="container">
+            <p>&copy; 2025 Sai University - Admin Portal</p>
+        </div>
+    </footer>
+    
+
+    
+    <script>
+        // Auto-refresh functionality for new day
+        let pageLoadDate = new Date().toDateString();
+        
+        function checkForNewDay() {
+            const currentDate = new Date().toDateString();
+            if (currentDate !== pageLoadDate) {
+                console.log('[AUTO-REFRESH] New day detected, refreshing page...');
+                window.location.reload();
+            }
+        }
+        
+        // Check for new day every 30 seconds
+        setInterval(checkForNewDay, 30000);
+        
+        // Also check at exact midnight
+        function scheduleNextMidnightRefresh() {
+            const now = new Date();
+            const tomorrow = new Date(now);
+            tomorrow.setDate(now.getDate() + 1);
+            tomorrow.setHours(0, 0, 0, 0); // Set to midnight
+            
+            const msUntilMidnight = tomorrow.getTime() - now.getTime();
+            
+            setTimeout(() => {
+                console.log('[AUTO-REFRESH] Midnight reached, refreshing page...');
+                window.location.reload();
+            }, msUntilMidnight);
+        }
+        
+        // Schedule midnight refresh on page load
+        scheduleNextMidnightRefresh();
+        
+        console.log('[AUTO-REFRESH] Daily auto-refresh enabled for manage lunch page');
+        
+        // Daily status reset function
+        function resetDailyStatus() {
+            if (confirm('Are you sure you want to reset all batch statuses for today? This will mark all students as pending again and generate a new QR code.')) {
+                fetch('{{ url_for("admin_bp.reset_daily_status") }}', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    }
+                })
+                .then(response => response.json())
+                .then(data => {
+                    if (data.success) {
+                        alert(data.message + '\n\nA new QR code has been generated. Please visit the QR generation page to get the updated code.');
+                        window.location.reload();
+                    } else {
+                        alert('Error: ' + data.error);
+                    }
+                })
+                .catch(error => {
+                    alert('Error: ' + error.message);
+                });
+            }
+        }
+    </script>
+    
+    <style>
+        /* Statistics panel styles to match view_batch page */
+        .checkin-stats {
+            margin: 1.5rem 0;
+            padding: 1rem;
+            background: rgba(255, 255, 255, 0.03);
+            border-radius: 12px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+            gap: 1rem;
+            text-align: center;
+        }
+        
+        .stat-item {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 0.75rem;
+            background: rgba(255, 255, 255, 0.02);
+            border-radius: 8px;
+            border: 1px solid rgba(255, 255, 255, 0.05);
+        }
+        
+        .stat-number {
+            font-size: 2rem;
+            font-weight: bold;
+            margin-bottom: 0.25rem;
+        }
+        
+        .stat-number.checked-in {
+            color: #4CAF50;
+        }
+        
+        .stat-label {
+            font-size: 0.9rem;
+            color: rgba(255, 255, 255, 0.8);
+            font-weight: 500;
+        }
+    </style>
+</body>
+</html>

@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>My Attendance - MySaiU</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/Asgard.css') }}">
+    <link rel="icon" href="{{ url_for('static', filename='icons/saiutitle.png') }}" type="image/png">
+    <style>
+        .attendance-grid {
+            display: grid;
+            gap: 2rem;
+            margin: 2rem 0;
+        }
+        
+        .course-attendance-card {
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 12px;
+            padding: 1.5rem;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+        
+        .course-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 1.5rem;
+            flex-wrap: wrap;
+            gap: 1rem;
+        }
+        
+        .course-info h3 {
+            color: #fff;
+            margin: 0 0 0.5rem 0;
+            font-size: 1.25rem;
+        }
+        
+        .course-code {
+            background: rgba(76, 175, 80, 0.2);
+            color: #4CAF50;
+            padding: 0.25rem 0.75rem;
+            border-radius: 20px;
+            font-size: 0.875rem;
+            font-weight: bold;
+        }
+        
+        .attendance-summary {
+            text-align: right;
+        }
+        
+        .percentage {
+            font-size: 2rem;
+            font-weight: bold;
+            color: #4CAF50;
+            margin: 0;
+        }
+        
+        .percentage.low {
+            color: #FF5722;
+        }
+        
+        .percentage.medium {
+            color: #FF9800;
+        }
+        
+        .summary-text {
+            color: rgba(255, 255, 255, 0.8);
+            font-size: 0.9rem;
+            margin: 0.5rem 0 0 0;
+        }
+        
+        .attendance-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 1rem;
+        }
+        
+        .attendance-table th,
+        .attendance-table td {
+            padding: 0.75rem;
+            text-align: center;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        
+        .attendance-table th {
+            background: rgba(255, 255, 255, 0.1);
+            color: #fff;
+            font-weight: bold;
+        }
+        
+        .attendance-table td {
+            color: rgba(255, 255, 255, 0.9);
+        }
+        
+        .attendance-status {
+            display: inline-block;
+            padding: 0.3rem 0.8rem;
+            border-radius: 20px;
+            font-weight: bold;
+            min-width: 30px;
+        }
+        
+        .attendance-status.present {
+            background-color: #4CAF50;
+            color: white;
+        }
+        
+        .attendance-status.absent {
+            background-color: #f44336;
+            color: white;
+        }
+        
+        .no-sessions {
+            text-align: center;
+            color: rgba(255, 255, 255, 0.6);
+            padding: 2rem;
+            font-style: italic;
+        }
+        
+        .attendance-stats {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 1rem;
+            margin: 1rem 0;
+        }
+        
+        .stat-box {
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 8px;
+            padding: 1rem;
+            text-align: center;
+        }
+        
+        .stat-number {
+            font-size: 1.5rem;
+            font-weight: bold;
+            color: #4CAF50;
+        }
+        
+        .stat-label {
+            color: rgba(255, 255, 255, 0.7);
+            font-size: 0.9rem;
+            margin-top: 0.5rem;
+        }
+        
+        .no-courses {
+            text-align: center;
+            padding: 3rem 2rem;
+            color: rgba(255, 255, 255, 0.7);
+        }
+        
+        .no-courses h3 {
+            margin-bottom: 1rem;
+            color: rgba(255, 255, 255, 0.9);
+        }
+        
+        @media (max-width: 768px) {
+            .course-header {
+                flex-direction: column;
+                text-align: center;
+            }
+            
+            .attendance-summary {
+                text-align: center;
+            }
+            
+            .attendance-table {
+                font-size: 0.8rem;
+            }
+            
+            .attendance-table th,
+            .attendance-table td {
+                padding: 0.5rem 0.25rem;
+            }
+        }
+    </style>
+</head>
+<body>
+    {% include 'students/student_header.html' %}
+    
+    <main class="main-content">
+        <div class="container">
+            <div class="card">
+                <div class="card-header">
+                    <h1 class="card-title">📊 My Attendance</h1>
+                    <p class="card-subtitle">Track your attendance across all enrolled courses</p>
+                </div>
+                
+                {% if attendance_summary %}
+                <div class="attendance-grid">
+                    {% for course_code, data in attendance_summary.items() %}
+                    <div class="course-attendance-card">
+                        <div class="course-header">
+                            <div class="course-info">
+                                <h3>{{ data.course.course_name }}</h3>
+                                <div class="course-code">{{ course_code }}</div>
+                            </div>
+                            <div class="attendance-summary">
+                                <div class="percentage {% if data.percentage >= 75 %}high{% elif data.percentage >= 50 %}medium{% else %}low{% endif %}">
+                                    {{ data.percentage }}%
+                                </div>
+                                <div class="summary-text">
+                                    {{ data.present_count }}/{{ data.total_sessions }} classes attended
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div class="attendance-stats">
+                            <div class="stat-box">
+                                <div class="stat-number">{{ data.total_sessions }}</div>
+                                <div class="stat-label">Total Sessions</div>
+                            </div>
+                            <div class="stat-box">
+                                <div class="stat-number" style="color: #4CAF50;">{{ data.present_count }}</div>
+                                <div class="stat-label">Present</div>
+                            </div>
+                            <div class="stat-box">
+                                <div class="stat-number" style="color: #f44336;">{{ data.total_sessions - data.present_count }}</div>
+                                <div class="stat-label">Absent</div>
+                            </div>
+                        </div>
+                        
+                        {% if data.session_dates %}
+                        <div style="overflow-x: auto;">
+                            <table class="attendance-table">
+                                <thead>
+                                    <tr>
+                                        <th style="text-align: left;">Date</th>
+                                        <th>Status</th>
+                                        <th>Time Marked</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for date in data.session_dates %}
+                                    <tr>
+                                        <td style="text-align: left;">{{ date.strftime('%B %d, %Y') }}</td>
+                                        <td>
+                                            {% set status_info = data.attendance_data[date] %}
+                                            <span class="attendance-status {% if status_info.status == 'P' %}present{% else %}absent{% endif %}">
+                                                {{ status_info.status }}
+                                            </span>
+                                        </td>
+                                        <td>
+                                            {% if status_info.marked_at %}
+                                                {{ status_info.marked_at.strftime('%I:%M %p') }}
+                                            {% else %}
+                                                -
+                                            {% endif %}
+                                        </td>
+                                    </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                        {% else %}
+                        <div class="no-sessions">
+                            <p>No attendance sessions recorded yet for this course.</p>
+                        </div>
+                        {% endif %}
+                    </div>
+                    {% endfor %}
+                </div>
+                {% else %}
+                <div class="no-courses">
+                    <h3>📚 No Course Enrollment</h3>
+                    <p>You are not currently enrolled in any courses.</p>
+                    <p>Contact your instructor or administrator for course enrollment.</p>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+        
+        <div class="back-button-container">
+            <a href="{{ url_for('student_bp.student_main') }}" class="btn btn-secondary">
+                Back to Dashboard
+            </a>
+        </div>
+    </main>
+    
+    <footer class="footer">
+        <div class="container">
+            <p>&copy; 2025 Sai University - Student Portal</p>
+        </div>
+    </footer>
+</body>
+</html>

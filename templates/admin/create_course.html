@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Create Course - MySaiU</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/Asgard.css') }}">
+    <link rel="icon" href="{{ url_for('static', filename='icons/saiutitle.png') }}" type="image/png">
+</head>
+<body>
+    {% include 'admin/admin_header.html' %}
+    
+    <main class="main-content">
+        <div class="container">
+            <div class="card" style="max-width: 600px;">
+                <div class="card-header">
+                    <h1 class="card-title">📚 Create New Course</h1>
+                    <p class="card-subtitle">Add a new course to the system</p>
+                </div>
+                
+                <form method="POST" enctype="multipart/form-data" class="course-form">
+                    <div class="form-group">
+                        <label for="course_name" class="form-label">Course Name</label>
+                        <input type="text" id="course_name" name="course_name" class="form-input" required 
+                               placeholder="Enter course name (e.g., Introduction to Computer Science)">
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="course_code" class="form-label">Course Code</label>
+                        <input type="text" id="course_code" name="course_code" class="form-input" required 
+                               placeholder="Enter course code (e.g., CS101)" style="text-transform: uppercase;">
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="instructor_id" class="form-label">Course Instructor</label>
+                        <select id="instructor_id" name="instructor_id" class="form-input" required>
+                            <option value="">Select Instructor</option>
+                            {% for instructor in instructors %}
+                                <option value="{{ instructor.id }}">{{ instructor.name }} ({{ instructor.department }})</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="students_csv" class="form-label">Student List (CSV File)</label>
+                        <input type="file" id="students_csv" name="students_csv" class="form-input" 
+                               accept=".csv" required>
+                        <small class="form-help">
+                            Upload a CSV file with columns: Name, PRN, email<br>
+                            Example format:<br>
+                            <code>Name,PRN,email<br>John Doe,2023001,john.doe@student.saiu.edu.in</code>
+                        </small>
+                    </div>
+                    
+                    <div class="form-actions">
+                        <button type="submit" class="btn btn-primary">Create Course</button>
+                        <a href="{{ url_for('admin_bp.admin_main') }}" class="btn btn-secondary">Cancel</a>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </main>
+    
+    <footer class="footer">
+        <div class="container">
+            <p>&copy; 2025 Sai University - Admin Portal</p>
+        </div>
+    </footer>
+
+    <script>
+        // Auto-uppercase course code input
+        document.getElementById('course_code').addEventListener('input', function(e) {
+            e.target.value = e.target.value.toUpperCase();
+        });
+    </script>
+</body>
+</html>

@@ -1,0 +1,882 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{ course.course_name }} - MySaiU Staff</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/Asgard.css') }}">
+    <link rel="icon" href="{{ url_for('static', filename='icons/saiutitle.png') }}" type="image/png">
+    <style>
+        /* Enhanced table styling for better width and responsiveness */
+        .table-responsive {
+            margin: 1rem 0;
+            padding: 0;
+            overflow-x: auto;
+            -webkit-overflow-scrolling: touch;
+            border-radius: 8px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            max-width: 100%;
+            box-sizing: border-box;
+        }
+        
+        /* Fix button width - make them auto width instead of 100% */
+        .qr-controls .btn,
+        .action-buttons .btn,
+        .form-actions .btn {
+            width: auto;
+            min-width: 140px;
+            margin: 5px 8px;
+            display: inline-block;
+        }
+        
+        /* Keep modal buttons full width */
+        .modal-body .btn {
+            width: 100%;
+        }
+        
+        /* Better button container layout */
+        .qr-controls {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            align-items: center;
+            justify-content: center;
+        }
+        
+        .qr-controls form {
+            margin: 0;
+        }
+        
+        /* Desktop styling */
+        @media (min-width: 768px) {
+            .table-responsive {
+                width: 100%;
+            }
+            .table {
+                width: 100% !important;
+                min-width: 800px;
+                font-size: 0.95rem;
+                margin: 0;
+                table-layout: auto;
+            }
+            .table th,
+            .table td {
+                padding: 0.75rem 1rem;
+                white-space: nowrap;
+            }
+            /* Specific column widths for better distribution */
+            .table th:nth-child(1),
+            .table td:nth-child(1) {
+                min-width: 180px; /* Name column */
+            }
+            .table th:nth-child(2),
+            .table td:nth-child(2) {
+                min-width: 120px; /* PRN column */
+            }
+            .table th:nth-child(3),
+            .table td:nth-child(3) {
+                min-width: 200px; /* Email column */
+            }
+            /* Attendance date columns */
+            .table th.attendance-date,
+            .table td.attendance-date {
+                min-width: 80px;
+                text-align: center;
+            }
+            .table th:nth-last-child(2),
+            .table td:nth-last-child(2) {
+                min-width: 120px; /* Attendance % column */
+            }
+            .table th:nth-last-child(1),
+            .table td:nth-last-child(1) {
+                min-width: 100px; /* Grade column */
+            }
+        }
+        
+        /* QR Code Styles */
+        .qr-section {
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 12px;
+            padding: 1.5rem;
+            margin: 1rem 0;
+            text-align: center;
+        }
+        
+        .qr-controls {
+            margin-bottom: 1rem;
+        }
+        
+        .qr-display {
+            background: white;
+            border-radius: 8px;
+            padding: 1rem;
+            margin: 1rem auto;
+            max-width: 300px;
+            display: none;
+        }
+        
+        .qr-display.active {
+            display: block;
+        }
+        
+        .qr-display img {
+            max-width: 100%;
+            height: auto;
+        }
+        
+        .qr-status {
+            font-weight: bold;
+            margin: 0.5rem 0;
+        }
+        
+        .qr-status.active {
+            color: #4CAF50;
+        }
+        
+        .qr-status.inactive {
+            color: #FF5722;
+        }
+        
+        /* Attendance status styles */
+        .attendance-status {
+            display: inline-block;
+            padding: 0.2rem 0.5rem;
+            border-radius: 4px;
+            font-weight: bold;
+            min-width: 25px;
+            text-align: center;
+        }
+        
+        .attendance-status.present {
+            background-color: #4CAF50;
+            color: white;
+        }
+        
+        .attendance-status.absent {
+            background-color: #f44336;
+            color: white;
+        }
+        
+        /* Ensure container doesn't constrain table */
+        .container {
+            max-width: none;
+            width: 95%;
+            margin: 0 auto;
+        }
+        
+        @media (min-width: 768px) {
+            .container {
+                width: 90%;
+            }
+        }
+        
+        @media (min-width: 1200px) {
+            .container {
+                width: 85%;
+                max-width: 1400px;
+            }
+        }
+        
+        /* Remove card width constraints for full table width */
+        .card {
+            max-width: none !important;
+            width: 100%;
+            overflow: visible;
+        }
+        
+        /* Make table break out of card padding constraints and center it */
+        .table-responsive {
+            margin-left: -1.5rem !important;
+            margin-right: -1.5rem !important;
+            width: calc(100% + 3rem) !important;
+            display: flex;
+            justify-content: center;
+        }
+        
+        .table {
+            margin: 0 auto;
+        }
+        
+        @media (max-width: 767px) {
+            .table-responsive {
+                margin-left: -1rem !important;
+                margin-right: -1rem !important;
+                width: calc(100% + 2rem) !important;
+            }
+        }
+    </style>
+</head>
+<body>
+    {% include 'staff/staff_header.html' %}
+    
+    <main class="main-content">
+        <div class="container">
+            <div class="card">
+                <div class="card-header">
+                    <h1 class="card-title">📚 {{ course.course_code }}</h1>
+                    <p class="card-subtitle">{{ course.course_name }}</p>
+                </div>
+                
+                <!-- Course Statistics -->
+                <div class="checkin-stats">
+                    <div class="stats-grid">
+                        <div class="stat-item">
+                            <span class="stat-number" id="totalStudents">{{ students|length }}</span>
+                            <span class="stat-label">Total Students</span>
+                        </div>
+                        <div class="stat-item">
+                            <span class="stat-number checked-in">{{ staff.name }}</span>
+                            <span class="stat-label">Instructor</span>
+                        </div>
+                        <div class="stat-item">
+                            <span class="stat-number">{{ staff.department }}</span>
+                            <span class="stat-label">Department</span>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- QR Code Section -->
+                <div class="qr-section">
+                    <h3>📱 Attendance QR Code</h3>
+                    <div class="qr-status {% if attendance_session and attendance_session.is_active %}active{% else %}inactive{% endif %}" id="qrStatus">
+                        {% if attendance_session and attendance_session.is_active %}
+                            ✅ QR Code Active - Students can check in
+                        {% else %}
+                            ❌ QR Code Inactive - Start attendance to generate QR
+                        {% endif %}
+                    </div>
+                    
+                    <div class="qr-controls">
+                        {% if not attendance_session or not attendance_session.is_active %}
+                        <form method="POST" action="{{ url_for('staff_bp.start_attendance', course_code=course.course_code) }}">
+                            <button type="submit" class="btn btn-success" id="startBtn">
+                                🚀 Start Attendance Session
+                            </button>
+                        </form>
+                        {% else %}
+                        <button type="button" class="btn btn-primary" id="showQRBtn" onclick="showQRModal()">
+                            📱 Show QR Code
+                        </button>
+                        <form method="POST" action="{{ url_for('staff_bp.stop_attendance', course_code=course.course_code) }}">
+                            <button type="submit" class="btn btn-danger" id="stopBtn">
+                                🛑 Stop Attendance Session
+                            </button>
+                        </form>
+                        {% endif %}
+                        
+                        <!-- Exceptions Button - Available when session is active -->
+                        {% if attendance_session and attendance_session.is_active %}
+                        <button type="button" class="btn btn-warning" onclick="showExceptionModal()">
+                            ⚠️ Exceptions
+                        </button>
+                        {% endif %}
+                    </div>
+                </div>
+                
+                <!-- Student Management Section -->
+                <div class="qr-section">
+                    <h3>👥 Student Management</h3>
+                    <div class="qr-controls">
+                        <button type="button" class="btn btn-success" onclick="showAddStudentModal()">
+                            ➕ Add Student
+                        </button>
+                        <button type="button" class="btn btn-danger" onclick="showRemoveStudentModal()">
+                            ➖ Remove Student
+                        </button>
+                        <button type="button" class="btn btn-secondary" onclick="exportStudents()">
+                            📄 Export CSV
+                        </button>
+                    </div>
+                </div>
+                
+                <!-- Students Table -->
+                <div class="table-responsive">
+                    <table class="table" id="studentsTable">
+                        <thead>
+                            <tr>
+                                <th>Name</th>
+                                <th>PRN</th>
+                                <th>Email</th>
+                                {% for date in attendance_dates %}
+                                <th class="attendance-date">{{ date.strftime('%m/%d') }}</th>
+                                {% endfor %}
+                                <th>Attendance %</th>
+                                <th>Grade</th>
+                                <th>Action</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% if students %}
+                                {% for student in students %}
+                                <tr>
+                                    <td>{{ student.name }}</td>
+                                    <td>{{ student.prn }}</td>
+                                    <td>{{ student.email }}</td>
+                                    {% for date in attendance_dates %}
+                                    <td class="attendance-date">
+                                        {% set status = attendance_data[student.id]['attendance'][date] if student.id in attendance_data else 'A' %}
+                                        <span class="attendance-status {% if status == 'P' %}present{% else %}absent{% endif %}">
+                                            {{ status }}
+                                        </span>
+                                    </td>
+                                    {% endfor %}
+                                    <td>
+                                        <span class="status-badge status-checked-in">
+                                            {% if student.id in attendance_data %}
+                                                {{ attendance_data[student.id]['percentage'] }}%
+                                            {% else %}
+                                                0%
+                                            {% endif %}
+                                        </span>
+                                    </td>
+                                    <td>
+                                        <span class="status-badge status-pending">
+                                            NIL
+                                        </span>
+                                    </td>
+                                    <td style="text-align: center;">
+                                        <button type="button" class="btn delete-btn" onclick="deleteStudentRow('{{ student.email }}', '{{ student.name }}')" title="Remove Student">
+                                            <img src="{{ url_for('static', filename='icons/trash.svg') }}" alt="Delete" width="16" height="16">
+                                        </button>
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            {% else %}
+                                <tr>
+                                    <td colspan="{{ 4 + attendance_dates|length + 2 }}" class="no-data">No students enrolled in this course yet.</td>
+                                </tr>
+                            {% endif %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+        
+        <div class="back-button-container">
+            <a href="{{ url_for('staff_bp.manage_classes') }}" class="btn btn-secondary">
+                Back to My Classes
+            </a>
+        </div>
+    </main>
+    
+    <!-- QR Code Modal -->
+    <div id="qrModal" class="scanner-modal">
+        <div class="modal-dialog qr-modal-large">
+            <div class="modal-header modal-header-dark">
+                <h3 class="modal-title">📱 Live Attendance QR Code</h3>
+                <button type="button" class="close-btn close-btn-white" onclick="closeQRModal()">&times;</button>
+            </div>
+            <div class="modal-body modal-body-dark">
+                <div class="qr-content-container">
+                    <p class="qr-title"><strong>{{ course.course_name }} ({{ course.course_code }})</strong></p>
+                    <div id="qrImageModal" class="qr-display-area">
+                        <div style="color: #666; font-size: 1.4rem; padding: 4rem;">🔄 Loading QR Code...</div>
+                    </div>
+                    <p class="qr-timer">
+                        <span id="refreshTimer" class="qr-timer-text">QR refreshes in 10 seconds</span>
+                    </p>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Exception Modal -->
+    <div id="exceptionModal" class="scanner-modal">
+        <div class="modal-dialog">
+            <div class="modal-header">
+                <h3 class="modal-title">⚠️ Mark Attendance Exception</h3>
+                <button type="button" class="close-btn" onclick="closeExceptionModal()">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div style="background: white; border-radius: 12px; padding: 2rem; margin: 1rem 0; color: #333;">
+                    <p style="font-weight: bold; font-size: 1.1rem; margin-bottom: 1.5rem;"><strong>{{ course.course_name }} ({{ course.course_code }})</strong></p>
+                    <p style="color: #666; margin-bottom: 1.5rem;">Mark a student as Present even if they haven't checked in via QR code.</p>
+                    
+                    <input type="email" id="studentEmail" class="form-control"
+                           placeholder="Enter student's email address..." 
+                           autocomplete="off">
+                    
+                    <button type="button" onclick="submitException()" class="btn btn-warning margin-top-2">
+                        ✅ Mark as Present
+                    </button>
+                    
+                    <div id="exceptionStatus" class="status-message"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Add Student Modal -->
+    <div id="addStudentModal" class="scanner-modal">
+        <div class="modal-dialog">
+            <div class="modal-header">
+                <h3 class="modal-title">➕ Add Student to Course</h3>
+                <button type="button" class="close-btn" onclick="closeAddStudentModal()">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div style="background: white; border-radius: 12px; padding: 2rem; margin: 1rem 0; color: #333;">
+                    <p style="font-weight: bold; font-size: 1.1rem; margin-bottom: 1.5rem;"><strong>{{ course.course_name }} ({{ course.course_code }})</strong></p>
+                    <p style="color: #666; margin-bottom: 1.5rem;">Add a new student to this course</p>
+                    
+                    <input type="text" id="studentName" class="form-control margin-bottom-1"
+                           placeholder="Student Name" 
+                           autocomplete="off">
+                           
+                    <input type="text" id="studentPRN" class="form-control margin-bottom-1"
+                           placeholder="PRN Number" 
+                           autocomplete="off">
+                           
+                    <input type="email" id="addStudentEmail" class="form-control margin-bottom-1"
+                           placeholder="Email Address" 
+                           autocomplete="off">
+                    
+                    <button type="button" onclick="addStudent()" class="btn btn-success margin-top-2">
+                        ✅ Add Student
+                    </button>
+                    
+                    <div id="addStudentStatus" class="status-message"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Remove Student Modal -->
+    <div id="removeStudentModal" class="scanner-modal">
+        <div class="modal-dialog">
+            <div class="modal-header">
+                <h3 class="modal-title">➖ Remove Student from Course</h3>
+                <button type="button" class="close-btn" onclick="closeRemoveStudentModal()">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div style="background: white; border-radius: 12px; padding: 2rem; margin: 1rem 0; color: #333;">
+                    <p style="font-weight: bold; font-size: 1.1rem; margin-bottom: 1.5rem;"><strong>{{ course.course_name }} ({{ course.course_code }})</strong></p>
+                    <p style="color: #666; margin-bottom: 1.5rem;">Remove a student from this course</p>
+                    
+                    <input type="email" id="removeStudentEmail" class="form-control margin-bottom-1"
+                           placeholder="Student's Email Address" 
+                           autocomplete="off">
+                    
+                    <button type="button" onclick="removeStudent()" class="btn btn-danger margin-top-2">
+                        🗑️ Remove Student
+                    </button>
+                    
+                    <div id="removeStudentStatus" class="status-message"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <footer class="footer">
+        <div class="container">
+            <p>&copy; 2025 Sai University - Staff Portal</p>
+        </div>
+    </footer>
+
+    <script>
+        let qrRefreshInterval = null;
+        let countdownInterval = null;
+        let isQRActive = false;
+        let countdown = 10;
+        
+        // Modal functions
+        function showQRModal() {
+            document.getElementById('qrModal').classList.add('show');
+            startQRRefresh();
+        }
+        
+        function closeQRModal() {
+            document.getElementById('qrModal').classList.remove('show');
+            stopQRRefresh();
+        }
+        
+        // Close modal when clicking outside
+        window.onclick = function(event) {
+            const modal = document.getElementById('qrModal');
+            if (event.target === modal) {
+                closeQRModal();
+            }
+        }
+        
+        function startQRRefresh() {
+            // Load QR immediately
+            loadQRCode();
+            resetCountdown();
+            
+            // Then refresh every 10 seconds
+            qrRefreshInterval = setInterval(() => {
+                loadQRCode();
+                resetCountdown();
+            }, 10000);
+            
+            // Update countdown every second
+            countdownInterval = setInterval(updateCountdown, 1000);
+        }
+        
+        function stopQRRefresh() {
+            if (qrRefreshInterval) {
+                clearInterval(qrRefreshInterval);
+                qrRefreshInterval = null;
+            }
+            if (countdownInterval) {
+                clearInterval(countdownInterval);
+                countdownInterval = null;
+            }
+        }
+        
+        function resetCountdown() {
+            countdown = 10;
+            updateCountdownDisplay();
+        }
+        
+        function updateCountdown() {
+            countdown--;
+            updateCountdownDisplay();
+            if (countdown <= 0) {
+                countdown = 10;
+            }
+        }
+        
+        function updateCountdownDisplay() {
+            const timer = document.getElementById('refreshTimer');
+            if (timer) {
+                timer.textContent = `QR refreshes in ${countdown} seconds`;
+            }
+        }
+        
+        function loadQRCode() {
+            const qrImage = document.getElementById('qrImageModal');
+            if (!qrImage) return;
+            
+            qrImage.innerHTML = '<div class="qr-loading" style="color: #666; font-size: 1.4rem; padding: 4rem;">🔄 Loading QR Code...</div>';
+            
+            fetch(`{{ url_for('staff_bp.get_course_qr', course_code=course.course_code) }}`)
+                .then(response => response.json())
+                .then(data => {
+                    if (data.success && data.qr_image) {
+                        qrImage.innerHTML = 
+                            `<img src="data:image/png;base64,${data.qr_image}" alt="Attendance QR Code" style="width: 500px; height: 500px; border: 4px solid #ddd; border-radius: 16px; box-shadow: 0 6px 20px rgba(0,0,0,0.3);">`;
+                    } else {
+                        qrImage.innerHTML = 
+                            '<p style="color: red; font-size: 1.3rem; padding: 3rem;">Failed to load QR code</p>';
+                        console.error('QR Code Error:', data.error);
+                    }
+                })
+                .catch(error => {
+                    console.error('Error loading QR code:', error);
+                    qrImage.innerHTML = 
+                        '<p style="color: red; font-size: 1.3rem; padding: 3rem;">Network error loading QR code</p>';
+                });
+        }
+        
+        // Export functionality for staff
+        function exportStudents() {
+            // Get visible table data
+            const table = document.getElementById('studentsTable');
+            const rows = table.querySelectorAll('tbody tr');
+            const headers = table.querySelectorAll('thead th');
+            let csvContent = '';
+            
+            // Add headers
+            const headerTexts = Array.from(headers).map(th => th.textContent.trim());
+            csvContent += headerTexts.join(',') + '\n';
+            
+            // Add data rows
+            rows.forEach(row => {
+                const cells = row.querySelectorAll('td');
+                if (cells.length > 0 && !row.querySelector('.no-data')) {
+                    const rowData = Array.from(cells).map(cell => {
+                        // Escape commas and quotes in cell content
+                        let content = cell.textContent.trim();
+                        if (content.includes(',') || content.includes('"')) {
+                            content = '"' + content.replace(/"/g, '""') + '"';
+                        }
+                        return content;
+                    }).join(',');
+                    csvContent += rowData + '\n';
+                }
+            });
+            
+            // Create and download the file
+            const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+            const link = document.createElement('a');
+            if (link.download !== undefined) {
+                const url = URL.createObjectURL(blob);
+                link.setAttribute('href', url);
+                link.setAttribute('download', '{{ course.course_code }}_students_attendance.csv');
+                link.style.visibility = 'hidden';
+                document.body.appendChild(link);
+                link.click();
+                document.body.removeChild(link);
+            }
+        }
+        
+        // Cleanup on page unload
+        window.addEventListener('beforeunload', function() {
+            stopQRRefresh();
+        });
+        
+        // Close modal with Escape key
+        document.addEventListener('keydown', function(event) {
+            if (event.key === 'Escape') {
+                closeQRModal();
+                closeExceptionModal();
+                closeAddStudentModal();
+                closeRemoveStudentModal();
+            }
+        });
+        
+        // Exception Modal Functions
+        function showExceptionModal() {
+            document.getElementById('exceptionModal').classList.add('show');
+            document.getElementById('studentEmail').focus();
+        }
+        
+        function closeExceptionModal() {
+            document.getElementById('exceptionModal').classList.remove('show');
+            // Clear form
+            document.getElementById('studentEmail').value = '';
+            document.getElementById('exceptionStatus').style.display = 'none';
+        }
+        
+        function submitException() {
+            const email = document.getElementById('studentEmail').value.trim();
+            const statusDiv = document.getElementById('exceptionStatus');
+            
+            if (!email) {
+                showExceptionStatus('Please enter a student email address.', 'error');
+                return;
+            }
+            
+            // Basic email validation
+            const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+            if (!emailRegex.test(email)) {
+                showExceptionStatus('Please enter a valid email address.', 'error');
+                return;
+            }
+            
+            // Submit exception request
+            fetch('{{ url_for("staff_bp.mark_attendance_exception", course_code=course.course_code) }}', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({
+                    student_email: email
+                })
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    showExceptionStatus(data.message, 'success');
+                    // Auto-close modal and reload page after 2 seconds
+                    setTimeout(() => {
+                        closeExceptionModal();
+                        location.reload();
+                    }, 2000);
+                } else {
+                    showExceptionStatus(data.error || 'Failed to mark exception', 'error');
+                }
+            })
+            .catch(error => {
+                console.error('Error:', error);
+                showExceptionStatus('Network error. Please try again.', 'error');
+            });
+        }
+        
+        function showExceptionStatus(message, type) {
+            const statusDiv = document.getElementById('exceptionStatus');
+            statusDiv.textContent = message;
+            statusDiv.style.display = 'block';
+            statusDiv.style.backgroundColor = type === 'success' ? '#d4edda' : '#f8d7da';
+            statusDiv.style.color = type === 'success' ? '#155724' : '#721c24';
+            statusDiv.style.border = type === 'success' ? '1px solid #c3e6cb' : '1px solid #f5c6cb';
+        }
+        
+        // Handle exception modal clicks outside
+        window.onclick = function(event) {
+            const qrModal = document.getElementById('qrModal');
+            const exceptionModal = document.getElementById('exceptionModal');
+            const addStudentModal = document.getElementById('addStudentModal');
+            const removeStudentModal = document.getElementById('removeStudentModal');
+            
+            if (event.target === qrModal) {
+                closeQRModal();
+            }
+            if (event.target === exceptionModal) {
+                closeExceptionModal();
+            }
+            if (event.target === addStudentModal) {
+                closeAddStudentModal();
+            }
+            if (event.target === removeStudentModal) {
+                closeRemoveStudentModal();
+            }
+        }
+        
+        // Student Management Functions
+        function showAddStudentModal() {
+            document.getElementById('addStudentModal').classList.add('show');
+            document.getElementById('studentName').focus();
+        }
+        
+        function closeAddStudentModal() {
+            document.getElementById('addStudentModal').classList.remove('show');
+            document.getElementById('studentName').value = '';
+            document.getElementById('studentPRN').value = '';
+            document.getElementById('addStudentEmail').value = '';
+            document.getElementById('addStudentStatus').style.display = 'none';
+        }
+        
+        function addStudent() {
+            const name = document.getElementById('studentName').value.trim();
+            const prn = document.getElementById('studentPRN').value.trim();
+            const email = document.getElementById('addStudentEmail').value.trim();
+            
+            if (!name || !prn || !email) {
+                showAddStudentStatus('Please fill all fields.', 'error');
+                return;
+            }
+            
+            // Basic email validation
+            const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+            if (!emailRegex.test(email)) {
+                showAddStudentStatus('Please enter a valid email address.', 'error');
+                return;
+            }
+            
+            fetch('{{ url_for("staff_bp.add_student_to_course", course_code=course.course_code) }}', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({
+                    name: name,
+                    prn: prn,
+                    email: email
+                })
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    showAddStudentStatus(data.message, 'success');
+                    setTimeout(() => {
+                        closeAddStudentModal();
+                        location.reload();
+                    }, 2000);
+                } else {
+                    showAddStudentStatus(data.error || 'Failed to add student', 'error');
+                }
+            })
+            .catch(error => {
+                console.error('Error:', error);
+                showAddStudentStatus('Network error. Please try again.', 'error');
+            });
+        }
+        
+        function showAddStudentStatus(message, type) {
+            const statusDiv = document.getElementById('addStudentStatus');
+            statusDiv.textContent = message;
+            statusDiv.style.display = 'block';
+            statusDiv.style.backgroundColor = type === 'success' ? '#d4edda' : '#f8d7da';
+            statusDiv.style.color = type === 'success' ? '#155724' : '#721c24';
+            statusDiv.style.border = type === 'success' ? '1px solid #c3e6cb' : '1px solid #f5c6cb';
+        }
+        
+        function showRemoveStudentModal() {
+            document.getElementById('removeStudentModal').classList.add('show');
+            document.getElementById('removeStudentEmail').focus();
+        }
+        
+        function closeRemoveStudentModal() {
+            document.getElementById('removeStudentModal').classList.remove('show');
+            document.getElementById('removeStudentEmail').value = '';
+            document.getElementById('removeStudentStatus').style.display = 'none';
+        }
+        
+        function removeStudent() {
+            const email = document.getElementById('removeStudentEmail').value.trim();
+            
+            if (!email) {
+                showRemoveStudentStatus('Please enter student email.', 'error');
+                return;
+            }
+            
+            // Basic email validation
+            const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+            if (!emailRegex.test(email)) {
+                showRemoveStudentStatus('Please enter a valid email address.', 'error');
+                return;
+            }
+            
+            if (!confirm('Are you sure you want to remove this student from the course?')) {
+                return;
+            }
+            
+            fetch('{{ url_for("staff_bp.remove_student_from_course", course_code=course.course_code) }}', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({
+                    email: email
+                })
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    showRemoveStudentStatus(data.message, 'success');
+                    setTimeout(() => {
+                        closeRemoveStudentModal();
+                        location.reload();
+                    }, 2000);
+                } else {
+                    showRemoveStudentStatus(data.error || 'Failed to remove student', 'error');
+                }
+            })
+            .catch(error => {
+                console.error('Error:', error);
+                showRemoveStudentStatus('Network error. Please try again.', 'error');
+            });
+        }
+        
+        function showRemoveStudentStatus(message, type) {
+            const statusDiv = document.getElementById('removeStudentStatus');
+            statusDiv.textContent = message;
+            statusDiv.style.display = 'block';
+            statusDiv.style.backgroundColor = type === 'success' ? '#d4edda' : '#f8d7da';
+            statusDiv.style.color = type === 'success' ? '#155724' : '#721c24';
+            statusDiv.style.border = type === 'success' ? '1px solid #c3e6cb' : '1px solid #f5c6cb';
+        }
+        
+        // Delete student function for table row buttons
+        function deleteStudentRow(studentEmail, studentName) {
+            if (!confirm(`Are you sure you want to remove ${studentName} from this course?`)) {
+                return;
+            }
+            
+            fetch('{{ url_for("staff_bp.remove_student_from_course", course_code=course.course_code) }}', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({
+                    email: studentEmail
+                })
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    alert(data.message);
+                    location.reload();
+                } else {
+                    alert(data.error || 'Failed to remove student');
+                }
+            })
+            .catch(error => {
+                console.error('Error:', error);
+                alert('Network error. Please try again.');
+            });
+        }
+    </script>
+</body>
+</html>
