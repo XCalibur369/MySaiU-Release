@@ -213,8 +213,9 @@ def submit_attendance():
         if not all([course_code, session_id, token, timestamp]):
             return jsonify({'success': False, 'error': 'Invalid QR code data'})
         
-        # Validate token
-        if not validate_course_qr_token(course_code, token, timestamp):
+        # Validate token (15 seconds allows for 1.5x the 10-second refresh cycle)
+        is_valid, _ = validate_course_qr_token(course_code, token, max_age_seconds=15)
+        if not is_valid:
             return jsonify({'success': False, 'error': 'QR code expired or invalid'})
         
         # Verify student enrollment
@@ -507,6 +508,12 @@ def scan_qr_code(batch_id):
 
 @student_bp.route('/scan-attendance-qr/<course_code>', methods=['POST'])
 def scan_attendance_qr_code(course_code):
+    print(f"\n=== QR SCAN REQUEST RECEIVED ===")
+    print(f"Course Code: {course_code}")
+    print(f"Request Method: {request.method}")
+    print(f"Request Headers: {dict(request.headers)}")
+    print(f"Request Data: {request.get_data()}")
+    print("=" * 40)
     """Handle course attendance QR code scanning"""
     if 'user_email' not in session:
         return jsonify({'success': False, 'error': 'Not authenticated'})
@@ -514,29 +521,40 @@ def scan_attendance_qr_code(course_code):
     try:
         user_email = session.get('user_email')
         data = request.get_json()
-        scanned_code = data.get('code')
+        
+        # Support both 'code' and 'qr_data' parameter names for compatibility
+        scanned_code = data.get('code') or data.get('qr_data')
         is_manual_entry = data.get('manual_entry', False)
         
         print("=== COURSE ATTENDANCE SCAN DEBUG ===")
         print(f"User: {user_email}")
         print(f"Course Code: {course_code}")
-        print(f"Code: {scanned_code}")
+        print(f"Raw Request Data: {data}")
+        print(f"Scanned Code: {scanned_code}")
+        print(f"Code Type: {type(scanned_code)}")
+        print(f"Code Length: {len(scanned_code) if scanned_code else 'None'}")
         print(f"Manual Entry: {is_manual_entry}")
         
         if not scanned_code:
+            print("ERROR: No scanned code provided")
             return jsonify({'success': False, 'error': 'No QR code provided'})
         
         # Check if student is enrolled in the course
+        print(f"Checking enrollment for {user_email} in course {course_code}")
         course_student = CourseStudent.query.filter_by(
             course_code=course_code,
-            student_email=user_email
+            email=user_email
         ).first()
         
         if not course_student:
+            print(f"ERROR: Student {user_email} not enrolled in {course_code}")
             return jsonify({'success': False, 'error': 'You are not enrolled in this course'})
+        
+        print(f"Found course_student record: ID={course_student.id}, email={course_student.email}")
         
         # Check if there's an active attendance session for this course today
         today = date.today()
+        print(f"Checking for active session on {today} for course {course_code}")
         active_session = CourseAttendanceSession.query.filter_by(
             course_code=course_code,
             date=today,
@@ -544,62 +562,113 @@ def scan_attendance_qr_code(course_code):
         ).first()
         
         if not active_session:
+            print(f"ERROR: No active attendance session for {course_code} on {today}")
             return jsonify({'success': False, 'error': 'No active attendance session for this course'})
         
+        print(f"Found active session: ID={active_session.id}, date={active_session.date}, course_code={active_session.course_code}")
+        
+        # Get current datetime for attendance marking
+        current_datetime = datetime.now()
+        
         # Check if student has already marked attendance for this session
+        print(f"Checking existing attendance for session_id={active_session.id}, student_id={course_student.id}")
         existing_attendance = CourseAttendance.query.filter_by(
             session_id=active_session.id,
-            student_email=user_email
+            student_id=course_student.id
         ).first()
         
         if existing_attendance:
-            return jsonify({'success': False, 'error': 'You have already marked attendance for this session'})
+            print(f"Found existing attendance record: {existing_attendance.id} with status {existing_attendance.status}")
+            
+            # If already marked as Present, don't allow re-marking
+            if existing_attendance.status == 'P':
+                return jsonify({'success': False, 'error': 'You have already marked attendance for this session'})
+            
+            # Update existing record from Absent to Present
+            print(f"Updating existing attendance record from {existing_attendance.status} to P")
+            existing_attendance.status = 'P'
+            existing_attendance.marked_at = current_datetime
+            
+            try:
+                db.session.commit()
+                print(f"Successfully updated attendance record {existing_attendance.id} to Present")
+            except Exception as e:
+                print(f"ERROR updating attendance record: {e}")
+                db.session.rollback()
+                return jsonify({'success': False, 'error': f'Database error: {str(e)}'})
+            
+            course = Course.query.filter_by(course_code=course_code).first()
+            course_title = course.course_name if course else course_code
+            
+            print(f"Successfully marked attendance for {user_email} in {course_code}")
+            
+            return jsonify({
+                'success': True,
+                'message': f'Attendance marked for {course_title}!'
+            })
+        
+        print(f"No existing attendance found, proceeding to create new record")
         
         # Validate QR code token
         import json
         from utils.course_qr import validate_course_qr_token
         
-        current_datetime = datetime.now()
-        
         # Extract token from scanned code
         token = scanned_code.strip()
+        print(f"Initial token from scanned code: {token}")
         
         # Try to parse as JSON first (new format)
         try:
             qr_data = json.loads(scanned_code)
+            print(f"Successfully parsed QR as JSON: {qr_data}")
             if isinstance(qr_data, dict):
                 if 'token' in qr_data:
                     token = qr_data['token'].strip()
                     print(f"Extracted token from JSON: {token}")
                 # Verify it's a course attendance QR code
                 if qr_data.get('type') != 'course_attendance':
+                    print(f"ERROR: QR type is '{qr_data.get('type')}', expected 'course_attendance'")
                     return jsonify({'success': False, 'error': 'This QR code is not for course attendance'})
                 # Verify course code matches
                 if qr_data.get('course_code') != course_code:
+                    print(f"ERROR: QR course code is '{qr_data.get('course_code')}', expected '{course_code}'")
                     return jsonify({'success': False, 'error': 'This QR code is for a different course'})
         except (ValueError, json.JSONDecodeError):
-            print(f"Using raw input as token: {token}")
+            print(f"Could not parse as JSON, using raw input as token: {token}")
         
-        # Validate the course attendance token
-        is_valid, valid_timestamp = validate_course_qr_token(course_code, token, max_age_seconds=30)
+        print(f"Final token to validate: {token}")
+        
+        # Validate the course attendance token (15 seconds allows for 1.5x the 10-second refresh cycle)
+        is_valid, valid_timestamp = validate_course_qr_token(course_code, token, max_age_seconds=15)
+        print(f"Token validation result: valid={is_valid}, timestamp={valid_timestamp}")
         
         if not is_valid:
-            print(f"Invalid course attendance token: {token} for {course_code}")
+            print(f"ERROR: Invalid course attendance token: {token} for {course_code}")
             return jsonify({'success': False, 'error': 'Invalid or expired QR code. Please ensure you are scanning the current attendance QR code from your instructor.'})
         
         # Create attendance record
+        print(f"Creating attendance record with session_id={active_session.id}, student_id={course_student.id}, course_code={course_code}")
         attendance_record = CourseAttendance(
             session_id=active_session.id,
-            student_email=user_email,
+            student_id=course_student.id,
+            course_code=course_code,
             status='P',  # Present
             marked_at=current_datetime
         )
         
+        print(f"Adding attendance record to database session")
         db.session.add(attendance_record)
-        db.session.commit()
+        
+        try:
+            db.session.commit()
+            print(f"Successfully committed attendance record with ID: {attendance_record.id}")
+        except Exception as e:
+            print(f"ERROR committing attendance record: {e}")
+            db.session.rollback()
+            return jsonify({'success': False, 'error': f'Database error: {str(e)}'})
         
         course = Course.query.filter_by(course_code=course_code).first()
-        course_title = course.course_title if course else course_code
+        course_title = course.course_name if course else course_code
         
         print(f"Successfully marked attendance for {user_email} in {course_code}")
         

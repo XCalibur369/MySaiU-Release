@@ -28,15 +28,22 @@ def generate_course_qr_token(course_code, timestamp=None):
 def validate_course_qr_token(course_code, provided_token, max_age_seconds=30):
     """Validate if the provided token is valid for the course within the time window"""
     current_time = datetime.now()
+    print(f"VALIDATION DEBUG: Checking token '{provided_token}' for course '{course_code}'")
+    print(f"VALIDATION DEBUG: Current time: {current_time} (second: {current_time.second})")
+    print(f"VALIDATION DEBUG: Max age: {max_age_seconds} seconds")
     
     # Check tokens from the last max_age_seconds (allowing for some clock drift)
     for i in range(0, max_age_seconds + 10, 10):
         check_time = current_time - timedelta(seconds=i)
-        expected_token, _ = generate_course_qr_token(course_code, check_time)
+        expected_token, rounded_time = generate_course_qr_token(course_code, check_time)
+        
+        print(f"VALIDATION DEBUG: Checking {i}s ago - time: {check_time} -> rounded: {rounded_time} -> token: {expected_token}")
         
         if provided_token == expected_token:
+            print(f"VALIDATION DEBUG: ✅ MATCH FOUND at {i}s ago!")
             return True, check_time
     
+    print(f"VALIDATION DEBUG: ❌ NO MATCH FOUND")
     return False, None
 
 def generate_course_qr_image(course_code, session_id=None):

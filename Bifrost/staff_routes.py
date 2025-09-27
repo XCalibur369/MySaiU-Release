@@ -262,17 +262,62 @@ def get_course_qr(course_code):
             return jsonify({'success': False, 'error': 'No active session'})
         
         # Check if QR needs refresh (every 10 seconds)
-        if is_qr_token_expired(session_record.qr_last_updated, 10):
+        if is_qr_token_expired(session_record.qr_last_updated, 10) or not session_record.current_qr_token:
             # Generate new QR
             img_str, token, timestamp = generate_course_qr_image(course_code, session_record.id)
+            
+            print(f"QR GENERATION DEBUG: Generated NEW token for {course_code}")
+            print(f"QR GENERATION DEBUG: Token: {token}")
+            print(f"QR GENERATION DEBUG: Timestamp: {timestamp}")
             
             # Update session with new token
             session_record.current_qr_token = token
             session_record.qr_last_updated = timestamp
             db.session.commit()
         else:
-            # Use existing QR
-            img_str, token, timestamp = generate_course_qr_image(course_code, session_record.id)
+            # Use existing stored token for consistency
+            token = session_record.current_qr_token
+            timestamp = session_record.qr_last_updated
+            
+            print(f"QR GENERATION DEBUG: Using STORED token for {course_code}")
+            print(f"QR GENERATION DEBUG: Token: {token}")
+            print(f"QR GENERATION DEBUG: Timestamp: {timestamp}")
+            print(f"QR GENERATION DEBUG: Last updated: {session_record.qr_last_updated}")
+            
+            # Generate QR image with the stored token
+            from utils.course_qr import generate_course_qr_token
+            import qrcode
+            import io
+            import base64
+            import json
+            
+            # Create QR data using stored token
+            qr_data = {
+                'type': 'course_attendance',
+                'course_code': course_code,
+                'token': token,
+                'timestamp': timestamp.isoformat() if timestamp else None,
+                'session_id': session_record.id
+            }
+            
+            # Create QR code
+            qr = qrcode.QRCode(
+                version=1,
+                error_correction=qrcode.constants.ERROR_CORRECT_L,
+                box_size=10,
+                border=4,
+            )
+            
+            qr.add_data(json.dumps(qr_data))
+            qr.make(fit=True)
+            
+            # Create QR code image
+            img = qr.make_image(fill_color="black", back_color="white")
+            
+            # Convert to base64
+            buffer = io.BytesIO()
+            img.save(buffer, format='PNG')
+            img_str = base64.b64encode(buffer.getvalue()).decode()
         
         if img_str:
             return jsonify({
