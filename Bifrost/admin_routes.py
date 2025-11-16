@@ -1,4 +1,4 @@
-from flask import Blueprint, render_template, session, redirect, url_for, flash, request, current_app
+from flask import Blueprint, render_template, session, redirect, url_for, flash, request, current_app, jsonify
 import csv
 import io
 import uuid
@@ -47,10 +47,10 @@ def manage_staff():
     # Get all staff members
     staff_members = Staff.query.all()
     
-    # Get course assignments for each staff member
+    # Get course assignments for each staff member (using many-to-many relationship)
     staff_with_courses = []
     for staff in staff_members:
-        assigned_courses = Course.query.filter_by(instructor_id=staff.id).all()
+        assigned_courses = list(staff.taught_courses)
         staff_with_courses.append({
             'staff': staff,
             'courses': assigned_courses,
@@ -121,8 +121,8 @@ def delete_staff(staff_id):
         email = staff_member.email
         staff_name = staff_member.name
         
-        # Find all courses this staff member is assigned to
-        assigned_courses = Course.query.filter_by(instructor_id=staff_id).all()
+        # Find all courses this staff member is assigned to (using many-to-many relationship)
+        assigned_courses = list(staff_member.taught_courses)
         deleted_courses = []
         
         # Delete all courses and their associated data
@@ -210,8 +210,8 @@ def manage_users():
                     'name': staff.name,
                     'department': staff.department
                 }
-                # Get courses this staff member teaches
-                taught_courses = Course.query.filter_by(instructor_id=staff.id).all()
+                # Get courses this staff member teaches (using many-to-many relationship)
+                taught_courses = list(staff.taught_courses)
                 for course in taught_courses:
                     user_info['courses'].append({
                         'code': course.course_code,
@@ -252,15 +252,15 @@ def create_course():
         return check
     
     # Import here to avoid circular import
-    from models import db, Course, CourseStudent, Staff, User
+    from models import db, Course, CourseStudent, CourseInstructor, Staff, User
     
     if request.method == 'POST':
         course_name = request.form.get('course_name')
         course_code = request.form.get('course_code').upper()  # Ensure uppercase
-        instructor_id = request.form.get('instructor_id')
+        instructor_ids = request.form.getlist('instructor_ids[]')  # Get multiple instructor IDs
         students_csv = request.files.get('students_csv')
         
-        if course_name and course_code and instructor_id and students_csv:
+        if course_name and course_code and instructor_ids and students_csv:
             try:
                 # Check if course code already exists
                 existing_course = Course.query.get(course_code)
@@ -268,20 +268,32 @@ def create_course():
                     flash(f'Course code {course_code} already exists!', 'error')
                     return redirect(url_for('admin_bp.create_course'))
                 
-                # Validate instructor exists
-                instructor = Staff.query.get(instructor_id)
-                if not instructor:
-                    flash('Selected instructor not found!', 'error')
-                    return redirect(url_for('admin_bp.create_course'))
+                # Validate all instructors exist
+                instructors = []
+                for instructor_id in instructor_ids:
+                    instructor = Staff.query.get(instructor_id)
+                    if not instructor:
+                        flash(f'Selected instructor with ID {instructor_id} not found!', 'error')
+                        return redirect(url_for('admin_bp.create_course'))
+                    instructors.append(instructor)
                 
-                # Create course
+                # Create course (keep first instructor in legacy field for compatibility)
                 new_course = Course(
                     course_code=course_code,
                     course_name=course_name,
-                    instructor_id=instructor_id
+                    instructor_id=instructor_ids[0] if instructor_ids else None  # Legacy field
                 )
                 db.session.add(new_course)
                 db.session.flush()  # Get the course_code for students
+                
+                # Add all instructors to course_instructors table
+                for instructor_id in instructor_ids:
+                    course_instructor = CourseInstructor(
+                        course_code=course_code,
+                        staff_id=instructor_id
+                    )
+                    db.session.add(course_instructor)
+                db.session.flush()
                 
                 # Process CSV file
                 csv_content = students_csv.read().decode('utf-8')
@@ -354,14 +366,18 @@ def manage_courses():
         return check
     
     # Import here to avoid circular import
-    from models import Course
+    from models import Course, Staff
     
     # Get all courses with their relationships
     courses = Course.query.order_by(Course.created_at.desc()).all()
     
+    # Get all staff members for instructor dropdown
+    all_staff = Staff.query.order_by(Staff.name).all()
+    
     return render_template('admin/manage_courses.html',
                          user_email=session.get('user_email'),
-                         courses=courses)
+                         courses=courses,
+                         all_staff=all_staff)
 
 @admin_bp.route('/view-course/<string:course_code>')
 def view_course(course_code):
@@ -383,14 +399,17 @@ def view_course(course_code):
 def delete_course(course_code):
     check = admin_required()
     if check:
-        return check
+        return jsonify({'success': False, 'error': 'Unauthorized'}), 403
     
     # Import here to avoid circular import
-    from models import db, Course, CourseStudent, CourseAttendance, CourseAttendanceSession
+    from models import db, Course, CourseStudent, CourseAttendance, CourseAttendanceSession, CourseInstructor
     
     try:
         # Find course
-        course = Course.query.get_or_404(course_code)
+        course = Course.query.get(course_code)
+        if not course:
+            return jsonify({'success': False, 'error': 'Course not found'}), 404
+            
         course_name = course.course_name
         
         # Step 1: Delete all attendance records first (to avoid foreign key constraint)
@@ -403,20 +422,76 @@ def delete_course(course_code):
         for session in attendance_sessions:
             db.session.delete(session)
         
-        # Step 3: Delete all students enrolled in the course
+        # Step 3: Delete all course instructor assignments
+        CourseInstructor.query.filter_by(course_code=course_code).delete()
+        
+        # Step 4: Delete all students enrolled in the course
         CourseStudent.query.filter_by(course_code=course_code).delete()
         
-        # Step 4: Finally delete the course
+        # Step 5: Finally delete the course
         db.session.delete(course)
         
         db.session.commit()
-        flash(f'Course "{course_name}" ({course_code}) and all its associated data have been deleted successfully!', 'success')
+        return jsonify({
+            'success': True,
+            'message': f'Course "{course_name}" ({course_code}) deleted successfully'
+        })
         
     except Exception as e:
         db.session.rollback()
-        flash(f'Error deleting course: {str(e)}', 'error')
+        return jsonify({'success': False, 'error': str(e)}), 500
+
+@admin_bp.route('/update-course-instructors/<string:course_code>', methods=['POST'])
+def update_course_instructors(course_code):
+    """Update the instructors assigned to a course"""
+    check = admin_required()
+    if check:
+        return jsonify({'success': False, 'error': 'Unauthorized'}), 403
     
-    return redirect(url_for('admin_bp.manage_courses'))
+    from models import db, Course, CourseInstructor, Staff
+    
+    try:
+        data = request.get_json()
+        instructor_ids = data.get('instructor_ids', [])
+        
+        if not instructor_ids:
+            return jsonify({'success': False, 'error': 'At least one instructor is required'}), 400
+        
+        # Find the course
+        course = Course.query.get(course_code)
+        if not course:
+            return jsonify({'success': False, 'error': 'Course not found'}), 404
+        
+        # Validate all instructor IDs exist
+        for instructor_id in instructor_ids:
+            staff = Staff.query.get(instructor_id)
+            if not staff:
+                return jsonify({'success': False, 'error': f'Instructor with ID {instructor_id} not found'}), 404
+        
+        # Remove all existing instructor assignments for this course
+        CourseInstructor.query.filter_by(course_code=course_code).delete()
+        
+        # Add new instructor assignments
+        for instructor_id in instructor_ids:
+            course_instructor = CourseInstructor(
+                course_code=course_code,
+                staff_id=instructor_id
+            )
+            db.session.add(course_instructor)
+        
+        # Update legacy instructor_id field (for backwards compatibility)
+        course.instructor_id = instructor_ids[0] if instructor_ids else None
+        
+        db.session.commit()
+        
+        return jsonify({
+            'success': True,
+            'message': f'Instructors updated for course {course_code}'
+        })
+        
+    except Exception as e:
+        db.session.rollback()
+        return jsonify({'success': False, 'error': str(e)}), 500
 
 @admin_bp.route('/delete-course-student/<string:course_code>/<int:student_id>', methods=['POST'])
 def delete_course_student(course_code, student_id):

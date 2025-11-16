@@ -76,16 +76,32 @@ class LunchBatchMember(db.Model):
     def __repr__(self):
         return f'<LunchBatchMember {self.email}>'
 
+class CourseInstructor(db.Model):
+    """Association table for many-to-many relationship between courses and instructors"""
+    __tablename__ = 'course_instructors'
+    id = db.Column(db.Integer, primary_key=True)
+    course_code = db.Column(db.String(20), db.ForeignKey('courses.course_code'), nullable=False)
+    staff_id = db.Column(db.Integer, db.ForeignKey('staff.id'), nullable=False)
+    created_at = db.Column(db.DateTime, default=db.func.current_timestamp())
+    
+    # Unique constraint to prevent duplicate instructor assignments
+    __table_args__ = (db.UniqueConstraint('course_code', 'staff_id', name='unique_course_instructor'),)
+    
+    def __repr__(self):
+        return f'<CourseInstructor {self.course_code} - {self.staff_id}>'
+
 class Course(db.Model):
     __tablename__ = 'courses'
     course_code = db.Column(db.String(20), primary_key=True)  # e.g., "CS101", "MATH201"
     course_name = db.Column(db.String(255), nullable=False)
-    instructor_id = db.Column(db.Integer, db.ForeignKey('staff.id'), nullable=False)
+    instructor_id = db.Column(db.Integer, db.ForeignKey('staff.id'), nullable=True)  # Keep for backwards compatibility during migration
     created_at = db.Column(db.DateTime, default=db.func.current_timestamp())
     updated_at = db.Column(db.DateTime, default=db.func.current_timestamp(), onupdate=db.func.current_timestamp())
     
-    # Relationship to instructor
-    instructor = db.relationship('Staff', backref='taught_courses', lazy=True)
+    # New many-to-many relationship to instructors
+    instructors = db.relationship('Staff', secondary='course_instructors', backref='taught_courses', lazy='dynamic')
+    # Old single instructor relationship (deprecated, for backwards compatibility)
+    instructor = db.relationship('Staff', foreign_keys=[instructor_id], backref='legacy_taught_courses', lazy=True)
     # Relationship to students
     students = db.relationship('CourseStudent', backref='course', lazy=True, cascade='all, delete-orphan')
     

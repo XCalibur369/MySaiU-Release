@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Manage Classes - MySaiU</title>
+    <title>Manage Courses - MySaiU</title>
     <link rel="stylesheet" href="{{ url_for('static', filename='css/Asgard.css') }}">
     <link rel="icon" href="{{ url_for('static', filename='icons/saiutitle.png') }}" type="image/png">
     <style>
@@ -132,8 +132,8 @@
         <div class="container">
             <div class="card">
                 <div class="card-header">
-                    <h1 class="card-title">🏫 My Classes</h1>
-                    <p class="card-subtitle">Manage your assigned classes</p>
+                    <h1 class="card-title">🏫 My Courses</h1>
+                    <p class="card-subtitle">Manage your Courses</p>
                 </div>
                 
                 <div class="menu-grid">
@@ -149,16 +149,16 @@
                                 <br>Department: {{ staff.department if staff else 'N/A' }}
                             </p>
                             <div class="batch-actions">
-                                <a href="{{ url_for('staff_bp.view_class', course_code=course.course_code) }}" class="btn btn-secondary">View Class</a>
+                                <a href="{{ url_for('staff_bp.view_class', course_code=course.course_code) }}" class="btn btn-secondary">View Course</a>
                             </div>
                         </div>
                         {% endfor %}
                     {% else %}
                         <div class="menu-card">
                             <div class="menu-icon">📖</div>
-                            <h3 class="menu-title">No Classes Assigned</h3>
+                            <h3 class="menu-title">No Courses Assigned</h3>
                             <p class="menu-description">
-                                You don't have any classes assigned yet. Please contact your administrator.
+                                You don't have any Courses assigned yet. Please contact the administrator.
                             </p>
                         </div>
                     {% endif %}

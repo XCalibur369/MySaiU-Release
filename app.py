@@ -3,7 +3,7 @@ from authlib.integrations.flask_client import OAuth
 import os
 from dotenv import load_dotenv
 from datetime import datetime, timedelta, time, date
-from models import db, User, LunchBatch, LunchBatchMember, Course, CourseStudent, Staff
+from models import db, User, LunchBatch, LunchBatchMember, Course, CourseStudent, CourseInstructor, Staff
 
 from Bifrost.admin_routes import admin_bp
 from Bifrost.staff_routes import staff_bp

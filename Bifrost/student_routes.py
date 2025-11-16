@@ -214,7 +214,7 @@ def submit_attendance():
             return jsonify({'success': False, 'error': 'Invalid QR code data'})
         
         # Validate token (15 seconds allows for 1.5x the 10-second refresh cycle)
-        is_valid, _ = validate_course_qr_token(course_code, token, max_age_seconds=15)
+        is_valid, _ = validate_course_qr_token(course_code, token, max_age_seconds=10)
         if not is_valid:
             return jsonify({'success': False, 'error': 'QR code expired or invalid'})
         
@@ -639,7 +639,7 @@ def scan_attendance_qr_code(course_code):
         print(f"Final token to validate: {token}")
         
         # Validate the course attendance token (15 seconds allows for 1.5x the 10-second refresh cycle)
-        is_valid, valid_timestamp = validate_course_qr_token(course_code, token, max_age_seconds=15)
+        is_valid, valid_timestamp = validate_course_qr_token(course_code, token, max_age_seconds=10)
         print(f"Token validation result: valid={is_valid}, timestamp={valid_timestamp}")
         
         if not is_valid:

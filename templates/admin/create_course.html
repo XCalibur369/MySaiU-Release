@@ -22,23 +22,33 @@
                     <div class="form-group">
                         <label for="course_name" class="form-label">Course Name</label>
                         <input type="text" id="course_name" name="course_name" class="form-input" required 
-                               placeholder="Enter course name (e.g., Introduction to Computer Science)">
+                               placeholder="Enter course name">
                     </div>
                     
                     <div class="form-group">
                         <label for="course_code" class="form-label">Course Code</label>
                         <input type="text" id="course_code" name="course_code" class="form-input" required 
-                               placeholder="Enter course code (e.g., CS101)" style="text-transform: uppercase;">
+                               placeholder="Enter course code" 
                     </div>
                     
                     <div class="form-group">
-                        <label for="instructor_id" class="form-label">Course Instructor</label>
-                        <select id="instructor_id" name="instructor_id" class="form-input" required>
-                            <option value="">Select Instructor</option>
+                        <label for="instructor_select" class="form-label">Course Instructor(s)</label>
+                        <select id="instructor_select" class="form-input" onchange="addInstructor()">
+                            <option value="">Select an instructor</option>
                             {% for instructor in instructors %}
-                                <option value="{{ instructor.id }}">{{ instructor.name }} ({{ instructor.department }})</option>
+                                <option value="{{ instructor.id }}" data-name="{{ instructor.name }}" data-dept="{{ instructor.department }}">
+                                    {{ instructor.name }} ({{ instructor.department }})
+                                </option>
                             {% endfor %}
                         </select>
+                        
+                        <!-- Selected instructors list -->
+                        <div id="selected-instructors" style="margin-top: 0.75rem;">
+                            <!-- Instructor badges will appear here -->
+                        </div>
+                        
+                        <!-- Hidden inputs for form submission -->
+                        <div id="instructor-inputs"></div>
                     </div>
                     
                     <div class="form-group">
@@ -46,9 +56,7 @@
                         <input type="file" id="students_csv" name="students_csv" class="form-input" 
                                accept=".csv" required>
                         <small class="form-help">
-                            Upload a CSV file with columns: Name, PRN, email<br>
-                            Example format:<br>
-                            <code>Name,PRN,email<br>John Doe,2023001,john.doe@student.saiu.edu.in</code>
+                            Upload a CSV file with columns: Name, PRN, email
                         </small>
                     </div>
                     
@@ -71,6 +79,86 @@
         // Auto-uppercase course code input
         document.getElementById('course_code').addEventListener('input', function(e) {
             e.target.value = e.target.value.toUpperCase();
+        });
+
+        // Instructor management
+        let selectedInstructors = new Map(); // Map of ID -> {name, dept}
+
+        function addInstructor() {
+            const select = document.getElementById('instructor_select');
+            const selectedOption = select.options[select.selectedIndex];
+            
+            if (!selectedOption.value) {
+                return; // Nothing selected
+            }
+            
+            const id = selectedOption.value;
+            const name = selectedOption.getAttribute('data-name');
+            const dept = selectedOption.getAttribute('data-dept');
+            
+            // Check if already added
+            if (selectedInstructors.has(id)) {
+                select.selectedIndex = 0; // Reset dropdown
+                return;
+            }
+            
+            // Add to map
+            selectedInstructors.set(id, {name, dept});
+            
+            // Update display
+            updateInstructorDisplay();
+            
+            // Reset dropdown
+            select.selectedIndex = 0;
+        }
+
+        function removeInstructor(id) {
+            selectedInstructors.delete(id);
+            updateInstructorDisplay();
+        }
+
+        function updateInstructorDisplay() {
+            const container = document.getElementById('selected-instructors');
+            const inputsContainer = document.getElementById('instructor-inputs');
+            
+            // Clear containers
+            container.innerHTML = '';
+            inputsContainer.innerHTML = '';
+            
+            if (selectedInstructors.size === 0) {
+                return;
+            }
+            
+            // Create badge for each instructor
+            selectedInstructors.forEach((instructor, id) => {
+                // Create display badge
+                const badge = document.createElement('div');
+                badge.style.cssText = 'display: inline-flex; align-items: center; gap: 0.5rem; padding: 0.5rem 0.75rem; background: #1a1a1a; color: white; border-radius: 4px; margin: 0.25rem; font-size: 0.9rem;';
+                badge.innerHTML = `
+                    <span>${instructor.name} (${instructor.dept})</span>
+                    <button type="button" onclick="removeInstructor('${id}')" 
+                            style="background: none; border: none; color: white; cursor: pointer; font-size: 1.2rem; padding: 0; line-height: 1; font-weight: bold;">
+                        ×
+                    </button>
+                `;
+                container.appendChild(badge);
+                
+                // Create hidden input for form submission
+                const input = document.createElement('input');
+                input.type = 'hidden';
+                input.name = 'instructor_ids[]';
+                input.value = id;
+                inputsContainer.appendChild(input);
+            });
+        }
+
+        // Form validation
+        document.querySelector('form').addEventListener('submit', function(e) {
+            if (selectedInstructors.size === 0) {
+                e.preventDefault();
+                alert('⚠️ Please add at least one instructor to the course');
+                return false;
+            }
         });
     </script>
 </body>

@@ -93,7 +93,7 @@
         <div class="container">
             <div class="card">
                 <div class="card-header">
-                    <h1 class="card-title">📱 Check In</h1>
+                    <h1 class="card-title">✅ Check In</h1>
                     <p class="card-subtitle">Mark your attendance for today's class</p>
                 </div>
                 
@@ -108,14 +108,14 @@
                 
                 <div class="attendance-status">
                     {% if active_session %}
-                    <p class="status-active">✅ Attendance session is active!</p>
+                    <p class="status-active">🟩 Attendance session is active!</p>
                     <p style="color: rgba(255, 255, 255, 0.7); margin: 0;">
                         Session started at {{ active_session.started_at.strftime('%I:%M %p') }}
                     </p>
                     {% else %}
                     <p class="status-inactive">❌ No active attendance session</p>
                     <p style="color: rgba(255, 255, 255, 0.7); margin: 0;">
-                        The instructor has not started attendance for today
+                        The session has not started yet
                     </p>
                     {% endif %}
                 </div>
@@ -144,7 +144,7 @@
         
         <div class="back-button-container">
             <a href="{{ url_for('student_bp.view_courses') }}" class="btn btn-secondary">
-                Back to My Courses
+                Back to MyCourses
             </a>
         </div>
     </main>

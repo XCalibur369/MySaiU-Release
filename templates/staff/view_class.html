@@ -19,45 +19,20 @@
             box-sizing: border-box;
         }
         
-        /* Fix button width - make them auto width instead of 100% */
-        .qr-controls .btn,
-        .action-buttons .btn,
-        .form-actions .btn {
-            width: auto;
-            min-width: 140px;
-            margin: 5px 8px;
-            display: inline-block;
-        }
-        
-        /* Keep modal buttons full width */
-        .modal-body .btn {
-            width: 100%;
-        }
-        
-        /* Better button container layout */
-        .qr-controls {
-            display: flex;
-            flex-wrap: wrap;
-            gap: 10px;
-            align-items: center;
-            justify-content: center;
-        }
-        
-        .qr-controls form {
-            margin: 0;
-        }
-        
         /* Desktop styling */
         @media (min-width: 768px) {
             .table-responsive {
-                width: 100%;
+                width: calc(100% + 3rem) !important;
+                text-align: center;
             }
             .table {
-                width: 100% !important;
+                width: auto !important;
                 min-width: 800px;
                 font-size: 0.95rem;
-                margin: 0;
+                margin: 0 auto;
                 table-layout: auto;
+                display: inline-table;
+                text-align: left;
             }
             .table th,
             .table td {
@@ -91,50 +66,6 @@
             .table td:nth-last-child(1) {
                 min-width: 100px; /* Grade column */
             }
-        }
-        
-        /* QR Code Styles */
-        .qr-section {
-            background: rgba(255, 255, 255, 0.1);
-            border-radius: 12px;
-            padding: 1.5rem;
-            margin: 1rem 0;
-            text-align: center;
-        }
-        
-        .qr-controls {
-            margin-bottom: 1rem;
-        }
-        
-        .qr-display {
-            background: white;
-            border-radius: 8px;
-            padding: 1rem;
-            margin: 1rem auto;
-            max-width: 300px;
-            display: none;
-        }
-        
-        .qr-display.active {
-            display: block;
-        }
-        
-        .qr-display img {
-            max-width: 100%;
-            height: auto;
-        }
-        
-        .qr-status {
-            font-weight: bold;
-            margin: 0.5rem 0;
-        }
-        
-        .qr-status.active {
-            color: #4CAF50;
-        }
-        
-        .qr-status.inactive {
-            color: #FF5722;
         }
         
         /* Attendance status styles */
@@ -184,24 +115,71 @@
             overflow: visible;
         }
         
-        /* Make table break out of card padding constraints and center it */
+        /* Center table properly */
         .table-responsive {
-            margin-left: -1.5rem !important;
-            margin-right: -1.5rem !important;
-            width: calc(100% + 3rem) !important;
             display: flex;
             justify-content: center;
+            overflow-x: auto;
+            -webkit-overflow-scrolling: touch;
+            margin: 1rem 0;
         }
         
         .table {
-            margin: 0 auto;
+            margin: 0;
+            width: auto;
+            min-width: 800px;
+            text-align: left;
+        }
+        
+        /* Search bar styling to match other search bars */
+        .search-filter-section {
+            display: flex;
+            gap: 1rem;
+            margin: 1rem 0;
+            align-items: center;
+            justify-content: center;
+        }
+        
+        .search-container {
+            display: flex;
+            gap: 0.5rem;
+            align-items: center;
+            min-width: 300px;
+            max-width: 500px;
+            width: 100%;
+        }
+        
+        .search-input {
+            flex: 1;
+            padding: 0.8rem 1rem;
+            border: 2px solid #333333;
+            border-radius: 8px;
+            background: #1a1a1a;
+            color: #ffffff;
+            font-size: 1rem;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+        
+        .search-input:focus {
+            outline: none;
+            border-color: #ffffff;
+            background: #222;
+        }
+        
+        .search-btn {
+            width: auto;
+            min-width: 80px;
+            margin: 0;
         }
         
         @media (max-width: 767px) {
             .table-responsive {
-                margin-left: -1rem !important;
-                margin-right: -1rem !important;
-                width: calc(100% + 2rem) !important;
+                justify-content: flex-start;
+                margin: 1rem -1rem;
+            }
+            
+            .table {
+                min-width: 100%;
             }
         }
     </style>
@@ -221,28 +199,31 @@
                 <div class="checkin-stats">
                     <div class="stats-grid">
                         <div class="stat-item">
+                            <span class="stat-label">Total Students: </span>
                             <span class="stat-number" id="totalStudents">{{ students|length }}</span>
-                            <span class="stat-label">Total Students</span>
+                            
                         </div>
                         <div class="stat-item">
+                            <span class="stat-label">Instructor: </span>
                             <span class="stat-number checked-in">{{ staff.name }}</span>
-                            <span class="stat-label">Instructor</span>
+
                         </div>
                         <div class="stat-item">
+                            <span class="stat-label">Department: </span>
                             <span class="stat-number">{{ staff.department }}</span>
-                            <span class="stat-label">Department</span>
+                            
                         </div>
                     </div>
                 </div>
                 
                 <!-- QR Code Section -->
                 <div class="qr-section">
-                    <h3>📱 Attendance QR Code</h3>
+                    <h3>Attendance</h3>
                     <div class="qr-status {% if attendance_session and attendance_session.is_active %}active{% else %}inactive{% endif %}" id="qrStatus">
                         {% if attendance_session and attendance_session.is_active %}
-                            ✅ QR Code Active - Students can check in
+                            ✅ Attendance is Active
                         {% else %}
-                            ❌ QR Code Inactive - Start attendance to generate QR
+                            ❌ Attendance is Not Active
                         {% endif %}
                     </div>
                     
@@ -250,16 +231,16 @@
                         {% if not attendance_session or not attendance_session.is_active %}
                         <form method="POST" action="{{ url_for('staff_bp.start_attendance', course_code=course.course_code) }}">
                             <button type="submit" class="btn btn-success" id="startBtn">
-                                🚀 Start Attendance Session
+                                Start Attendance Session
                             </button>
                         </form>
                         {% else %}
                         <button type="button" class="btn btn-primary" id="showQRBtn" onclick="showQRModal()">
-                            📱 Show QR Code
+                            🪧 Display QR Code
                         </button>
                         <form method="POST" action="{{ url_for('staff_bp.stop_attendance', course_code=course.course_code) }}">
                             <button type="submit" class="btn btn-danger" id="stopBtn">
-                                🛑 Stop Attendance Session
+                                🛑 Stop Session
                             </button>
                         </form>
                         {% endif %}
@@ -284,8 +265,17 @@
                             ➖ Remove Student
                         </button>
                         <button type="button" class="btn btn-secondary" onclick="exportStudents()">
-                            📄 Export CSV
+                            📝 Export Sheet
                         </button>
+                    </div>
+                </div>
+
+                <!-- Search Bar Section -->
+                <div class="qr-section">
+                    <div class="search-filter-section">
+                        <div class="search-container">
+                            <input type="text" id="studentSearch" class="search-input" placeholder="Search by name, PRN, or email..." oninput="filterStudents()">
+                        </div>
                     </div>
                 </div>
                 
@@ -302,7 +292,6 @@
                                 {% endfor %}
                                 <th>Attendance %</th>
                                 <th>Grade</th>
-                                <th>Action</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -334,16 +323,11 @@
                                             NIL
                                         </span>
                                     </td>
-                                    <td style="text-align: center;">
-                                        <button type="button" class="btn delete-btn" onclick="deleteStudentRow('{{ student.email }}', '{{ student.name }}')" title="Remove Student">
-                                            <img src="{{ url_for('static', filename='icons/trash.svg') }}" alt="Delete" width="16" height="16">
-                                        </button>
-                                    </td>
                                 </tr>
                                 {% endfor %}
                             {% else %}
                                 <tr>
-                                    <td colspan="{{ 4 + attendance_dates|length + 2 }}" class="no-data">No students enrolled in this course yet.</td>
+                                    <td colspan="{{ 4 + attendance_dates|length + 1 }}" class="no-data">No students enrolled in this course yet.</td>
                                 </tr>
                             {% endif %}
                         </tbody>
@@ -354,7 +338,7 @@
         
         <div class="back-button-container">
             <a href="{{ url_for('staff_bp.manage_classes') }}" class="btn btn-secondary">
-                Back to My Classes
+                Back to MyCourses
             </a>
         </div>
     </main>
@@ -362,19 +346,31 @@
     <!-- QR Code Modal -->
     <div id="qrModal" class="scanner-modal">
         <div class="modal-dialog qr-modal-large">
-            <div class="modal-header modal-header-dark">
-                <h3 class="modal-title">📱 Live Attendance QR Code</h3>
-                <button type="button" class="close-btn close-btn-white" onclick="closeQRModal()">&times;</button>
+            <div class="modal-header">
+                <h3 class="modal-title">🪧 Attendance QR Code</h3>
+                <button type="button" class="close-btn" onclick="closeQRModal()">&times;</button>
             </div>
-            <div class="modal-body modal-body-dark">
-                <div class="qr-content-container">
-                    <p class="qr-title"><strong>{{ course.course_name }} ({{ course.course_code }})</strong></p>
+            <div class="modal-body">
+                <div class="form-group">
+                    <h4>{{ course.course_name }} ({{ course.course_code }})</h4>
+                </div>
+                
+                <div class="form-group">
                     <div id="qrImageModal" class="qr-display-area">
-                        <div style="color: #666; font-size: 1.4rem; padding: 4rem;">🔄 Loading QR Code...</div>
+                        <div class="qr-loading">🔄 Loading QR Code...</div>
                     </div>
+                </div>
+                
+                <div class="form-group">
                     <p class="qr-timer">
                         <span id="refreshTimer" class="qr-timer-text">QR refreshes in 10 seconds</span>
                     </p>
+                </div>
+                
+                <div class="btn-group">
+                    <button type="button" class="btn btn-secondary" onclick="closeQRModal()">
+                        Close
+                    </button>
                 </div>
             </div>
         </div>
@@ -388,20 +384,28 @@
                 <button type="button" class="close-btn" onclick="closeExceptionModal()">&times;</button>
             </div>
             <div class="modal-body">
-                <div style="background: white; border-radius: 12px; padding: 2rem; margin: 1rem 0; color: #333;">
-                    <p style="font-weight: bold; font-size: 1.1rem; margin-bottom: 1.5rem;"><strong>{{ course.course_name }} ({{ course.course_code }})</strong></p>
-                    <p style="color: #666; margin-bottom: 1.5rem;">Mark a student as Present even if they haven't checked in via QR code.</p>
-                    
+                <div class="form-group">
+                    <h4>{{ course.course_name }} ({{ course.course_code }})</h4>
+                    <p>Mark a student as Present Manually</p>
+                </div>
+                
+                <div class="form-group">
+                    <label for="studentEmail">Student Email:</label>
                     <input type="email" id="studentEmail" class="form-control"
                            placeholder="Enter student's email address..." 
                            autocomplete="off">
-                    
-                    <button type="button" onclick="submitException()" class="btn btn-warning margin-top-2">
-                        ✅ Mark as Present
-                    </button>
-                    
-                    <div id="exceptionStatus" class="status-message"></div>
                 </div>
+                
+                <div class="btn-group">
+                    <button type="button" onclick="submitException()" class="btn btn-warning">
+                        Mark as Present
+                    </button>
+                    <button type="button" onclick="closeExceptionModal()" class="btn btn-secondary">
+                        Cancel
+                    </button>
+                </div>
+                
+                <div id="exceptionStatus" class="status-message"></div>
             </div>
         </div>
     </div>
@@ -414,28 +418,42 @@
                 <button type="button" class="close-btn" onclick="closeAddStudentModal()">&times;</button>
             </div>
             <div class="modal-body">
-                <div style="background: white; border-radius: 12px; padding: 2rem; margin: 1rem 0; color: #333;">
-                    <p style="font-weight: bold; font-size: 1.1rem; margin-bottom: 1.5rem;"><strong>{{ course.course_name }} ({{ course.course_code }})</strong></p>
-                    <p style="color: #666; margin-bottom: 1.5rem;">Add a new student to this course</p>
-                    
-                    <input type="text" id="studentName" class="form-control margin-bottom-1"
+                <div class="form-group">
+                    <h4>{{ course.course_name }} ({{ course.course_code }})</h4>
+                    <p>Add a new student to the course</p>
+                </div>
+                
+                <div class="form-group">
+                    <label for="studentName">Student Name:</label>
+                    <input type="text" id="studentName" class="form-control"
                            placeholder="Student Name" 
                            autocomplete="off">
+                </div>
                            
-                    <input type="text" id="studentPRN" class="form-control margin-bottom-1"
+                <div class="form-group">
+                    <label for="studentPRN">PRN Number:</label>
+                    <input type="text" id="studentPRN" class="form-control"
                            placeholder="PRN Number" 
                            autocomplete="off">
+                </div>
                            
-                    <input type="email" id="addStudentEmail" class="form-control margin-bottom-1"
+                <div class="form-group">
+                    <label for="addStudentEmail">Email Address:</label>
+                    <input type="email" id="addStudentEmail" class="form-control"
                            placeholder="Email Address" 
                            autocomplete="off">
-                    
-                    <button type="button" onclick="addStudent()" class="btn btn-success margin-top-2">
-                        ✅ Add Student
-                    </button>
-                    
-                    <div id="addStudentStatus" class="status-message"></div>
                 </div>
+                
+                <div class="btn-group">
+                    <button type="button" onclick="addStudent()" class="btn btn-success">
+                        Add Student
+                    </button>
+                    <button type="button" onclick="closeAddStudentModal()" class="btn btn-secondary">
+                        Cancel
+                    </button>
+                </div>
+                
+                <div id="addStudentStatus" class="status-message"></div>
             </div>
         </div>
     </div>
@@ -448,20 +466,28 @@
                 <button type="button" class="close-btn" onclick="closeRemoveStudentModal()">&times;</button>
             </div>
             <div class="modal-body">
-                <div style="background: white; border-radius: 12px; padding: 2rem; margin: 1rem 0; color: #333;">
-                    <p style="font-weight: bold; font-size: 1.1rem; margin-bottom: 1.5rem;"><strong>{{ course.course_name }} ({{ course.course_code }})</strong></p>
-                    <p style="color: #666; margin-bottom: 1.5rem;">Remove a student from this course</p>
-                    
-                    <input type="email" id="removeStudentEmail" class="form-control margin-bottom-1"
+                <div class="form-group">
+                    <h4>{{ course.course_name }} ({{ course.course_code }})</h4>
+                    <p>Remove a student from the course</p>
+                </div>
+                
+                <div class="form-group">
+                    <label for="removeStudentEmail">Student Email:</label>
+                    <input type="email" id="removeStudentEmail" class="form-control"
                            placeholder="Student's Email Address" 
                            autocomplete="off">
-                    
-                    <button type="button" onclick="removeStudent()" class="btn btn-danger margin-top-2">
-                        🗑️ Remove Student
-                    </button>
-                    
-                    <div id="removeStudentStatus" class="status-message"></div>
                 </div>
+                
+                <div class="btn-group">
+                    <button type="button" onclick="removeStudent()" class="btn btn-danger">
+                        Remove Student
+                    </button>
+                    <button type="button" onclick="closeRemoveStudentModal()" class="btn btn-secondary">
+                        Cancel
+                    </button>
+                </div>
+                
+                <div id="removeStudentStatus" class="status-message"></div>
             </div>
         </div>
     </div>
@@ -547,24 +573,24 @@
             const qrImage = document.getElementById('qrImageModal');
             if (!qrImage) return;
             
-            qrImage.innerHTML = '<div class="qr-loading" style="color: #666; font-size: 1.4rem; padding: 4rem;">🔄 Loading QR Code...</div>';
+            qrImage.innerHTML = '<div class="qr-loading">🔄 Loading QR Code...</div>';
             
             fetch(`{{ url_for('staff_bp.get_course_qr', course_code=course.course_code) }}`)
                 .then(response => response.json())
                 .then(data => {
                     if (data.success && data.qr_image) {
                         qrImage.innerHTML = 
-                            `<img src="data:image/png;base64,${data.qr_image}" alt="Attendance QR Code" style="width: 500px; height: 500px; border: 4px solid #ddd; border-radius: 16px; box-shadow: 0 6px 20px rgba(0,0,0,0.3);">`;
+                            `<img src="data:image/png;base64,${data.qr_image}" alt="Attendance QR Code">`;
                     } else {
                         qrImage.innerHTML = 
-                            '<p style="color: red; font-size: 1.3rem; padding: 3rem;">Failed to load QR code</p>';
+                            '<div class="qr-loading" style="color: red;">Failed to load QR code</div>';
                         console.error('QR Code Error:', data.error);
                     }
                 })
                 .catch(error => {
                     console.error('Error loading QR code:', error);
                     qrImage.innerHTML = 
-                        '<p style="color: red; font-size: 1.3rem; padding: 3rem;">Network error loading QR code</p>';
+                        '<div class="qr-loading" style="color: red;">Network error loading QR code</div>';
                 });
         }
         
@@ -876,6 +902,54 @@
                 console.error('Error:', error);
                 alert('Network error. Please try again.');
             });
+        }
+
+        // Student Search Functionality
+        function filterStudents() {
+            const searchTerm = document.getElementById('studentSearch').value.toLowerCase();
+            const tableBody = document.querySelector('#studentsTable tbody');
+            const rows = tableBody.getElementsByTagName('tr');
+            
+            let visibleCount = 0;
+            
+            for (let i = 0; i < rows.length; i++) {
+                const row = rows[i];
+                
+                // Skip the "no data" row
+                if (row.cells.length === 1 && row.cells[0].classList.contains('no-data')) {
+                    continue;
+                }
+                
+                const name = row.cells[0].textContent.toLowerCase();
+                const prn = row.cells[1].textContent.toLowerCase();
+                const email = row.cells[2].textContent.toLowerCase();
+                
+                const shouldShow = name.includes(searchTerm) || 
+                                 prn.includes(searchTerm) || 
+                                 email.includes(searchTerm);
+                
+                if (shouldShow) {
+                    row.style.display = '';
+                    visibleCount++;
+                } else {
+                    row.style.display = 'none';
+                }
+            }
+            
+            // Update total students count
+            const totalStudentsElement = document.getElementById('totalStudents');
+            if (totalStudentsElement) {
+                if (searchTerm) {
+                    totalStudentsElement.textContent = visibleCount + ' (filtered)';
+                } else {
+                    totalStudentsElement.textContent = '{{ students|length }}';
+                }
+            }
+        }
+        
+        function clearSearch() {
+            document.getElementById('studentSearch').value = '';
+            filterStudents();
         }
     </script>
 </body>

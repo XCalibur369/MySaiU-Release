@@ -1,22 +1,5 @@
 ﻿<!DOCTYPE html>
-                <h2 class="page-title">📚 My Courses</h2>
-                <p class="page-description">View your enrolled courses and check attendance status</p>
-                
-                <!-- Debug button for testing -->
-                <div style="margin: 1rem 0; text-align: center;">
-                    <button type="button" class="btn btn-primary" onclick="testBasicModal()">
-                        🧪 Test Basic Modal
-                    </button>
-                    <button type="button" class="btn btn-secondary" onclick="openScanner('TEST123', 'Test Course')" style="margin-left: 1rem;">
-                        📱 Test Full Scanner
-                    </button>
-                    <button type="button" class="btn btn-secondary" onclick="testManualCode()" style="margin-left: 1rem;">
-                        🔧 Test Manual Code
-                    </button>
-                    <button type="button" class="btn btn-info" onclick="debugCamera()" style="margin-left: 1rem;">
-                        🔍 Debug Camera
-                    </button>
-                </div>tml lang="en">
+<html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -46,8 +29,13 @@
                         </div>
                         <div class="card-body">
                             <p><strong>Credits:</strong> {{ course.credits }}</p>
-                            {% if course.instructor %}
-                            <p><strong>Instructor:</strong> {{ course.instructor.name }}</p>
+                            {% set instructors_list = course.instructors | list %}
+                            {% if instructors_list %}
+                            <p><strong>Instructor{% if instructors_list|length > 1 %}s{% endif %}:</strong> 
+                                {% for instructor in instructors_list %}
+                                    {{ instructor.name }}{% if not loop.last %}, {% endif %}
+                                {% endfor %}
+                            </p>
                             {% endif %}
                             
                             <!-- Attendance Status -->
@@ -108,28 +96,27 @@
             </div>
             <div class="modal-body">
                 <!-- Camera Video Element -->
-                <div id="cameraContainer" class="form-group">
+                <div id="cameraContainer" class="form-group" style="flex: 1; display: flex; align-items: center; justify-content: center;">
                     <div style="position: relative; display: inline-block;">
-                        <video id="videoElement" autoplay playsinline class="camera-video"></video>
+                        <video id="videoElement" autoplay playsinline class="camera-video" style="width: 70vw; height: 70vh; max-width: 800px; max-height: 500px; object-fit: cover;"></video>
                         <!-- QR Code Targeting Overlay -->
-                        <div style="position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); border: 3px solid #4CAF50; width: 200px; height: 200px; border-radius: 12px; pointer-events: none; box-shadow: 0 0 0 9999px rgba(0,0,0,0.5);"></div>
-                        <div style="position: absolute; bottom: 10px; left: 50%; transform: translateX(-50%); background: rgba(0,0,0,0.8); color: white; padding: 8px 16px; border-radius: 20px; font-size: 14px; pointer-events: none;">
+                        <div style="position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); border: 4px solid #4CAF50; width: 300px; height: 300px; border-radius: 12px; pointer-events: none; box-shadow: 0 0 0 9999px rgba(0,0,0,0.3);"></div>
+                        <div style="position: absolute; bottom: 20px; left: 50%; transform: translateX(-50%); background: rgba(0,0,0,0.8); color: white; padding: 12px 20px; border-radius: 25px; font-size: 16px; pointer-events: none;">
                             📱 Position QR code in the green box
                         </div>
                     </div>
                     <canvas id="canvasElement" class="hidden"></canvas>
-                    <p class="camera-instruction">Point your camera at the QR code</p>
                 </div>
                 
                 <!-- Manual Input Form -->
-                <form id="scanForm">
+                <form id="scanForm" style="margin-top: 20px; padding: 20px; background: rgba(0,0,0,0.3); border-radius: 12px; min-width: 300px; max-width: 500px;">
                     <div class="form-group">
-                        <label for="qrCode">Or Enter Attendance Code Manually:</label>
-                        <input type="text" id="qrCode" class="form-control" placeholder="Enter attendance code..." autocomplete="off">
+                        <label for="qrCode" style="color: white; font-size: 16px; margin-bottom: 10px; display: block;">Or Enter Attendance Code Manually:</label>
+                        <input type="text" id="qrCode" class="form-control" placeholder="Enter attendance code..." autocomplete="off" style="padding: 12px; font-size: 16px;">
                     </div>
-                    <div class="btn-group">
-                        <button type="button" class="btn btn-secondary" onclick="closeScanner()">Cancel</button>
-                        <button type="submit" class="btn btn-primary">Submit</button>
+                    <div class="btn-group" style="margin-top: 15px; display: flex; gap: 15px; justify-content: center;">
+                        <button type="button" class="btn btn-secondary" onclick="closeScanner()" style="padding: 12px 24px; font-size: 16px;">Cancel</button>
+                        <button type="submit" class="btn btn-primary" style="padding: 12px 24px; font-size: 16px;">Submit</button>
                     </div>
                 </form>
             </div>
@@ -596,50 +583,10 @@
             }
         }
 
-        function testBasicModal() {
-            console.log('=== TESTING BASIC MODAL ===');
-            
-            // Just test if we can show the modal without camera
-            const modal = document.getElementById('scannerModal');
-            const modalTitle = document.getElementById('modalTitle');
-            
-            if (!modal) {
-                console.error('Modal element not found!');
-                alert('ERROR: Modal element not found! Check the HTML structure.');
-                return;
-            }
-            
-            if (!modalTitle) {
-                console.error('Modal title element not found!');
-                alert('ERROR: Modal title element not found!');
-                return;
-            }
-            
-            console.log('Setting modal title...');
-            modalTitle.textContent = '🧪 Basic Modal Test';
-            
-            console.log('Adding show class to modal...');
-            modal.classList.add('show');
-            document.body.classList.add('modal-open');
-            
-            console.log('Modal should be visible now');
-            
-            // Auto close after 3 seconds for testing
-            setTimeout(() => {
-                console.log('Auto-closing test modal...');
-                modal.classList.remove('show');
-                document.body.classList.remove('modal-open');
-            }, 3000);
-        }
-
-        function testManualCode() {
-            console.log('Testing manual code entry...');
-            openScanner('TEST123', 'Test Course');
-            // Fill in a test code
-            setTimeout(() => {
-                document.getElementById('qrCode').value = 'TEST_TOKEN_12345';
-                console.log('Test code filled in manual entry field');
-            }, 1000);
+        // Course check-in functionality
+        function showCourseCheckIn(courseId, courseName) {
+            console.log('Opening check-in scanner for course:', courseId, courseName);
+            openScanner(courseId, courseName);
         }
 
         // Handle escape key and outside clicks

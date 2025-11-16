@@ -37,8 +37,8 @@ def manage_classes():
     
     courses = []
     if staff:
-        # Get all courses taught by this staff member
-        courses = Course.query.filter_by(instructor_id=staff.id).all()
+        # Get all courses taught by this staff member (using many-to-many relationship)
+        courses = list(staff.taught_courses)
     
     return render_template('staff/manage_classes.html',
                          user_email=session.get('user_email'),
@@ -59,8 +59,11 @@ def view_class(course_code):
         flash('Staff profile not found. Please contact administrator.', 'error')
         return redirect(url_for('staff_bp.manage_classes'))
     
-    # Get the course and verify the staff member teaches it
-    course = Course.query.filter_by(course_code=course_code, instructor_id=staff.id).first_or_404()
+    # Get the course and verify the staff member teaches it (check many-to-many relationship)
+    course = Course.query.filter_by(course_code=course_code).first_or_404()
+    if staff not in course.instructors.all():
+        flash('You are not authorized to view this course.', 'error')
+        return redirect(url_for('staff_bp.manage_classes'))
     
     # Get all students in this course
     students = CourseStudent.query.filter_by(course_code=course_code).all()
@@ -126,9 +129,9 @@ def start_attendance(course_code):
             flash('Staff profile not found.', 'error')
             return redirect(url_for('staff_bp.view_class', course_code=course_code))
         
-        # Verify the staff member teaches this course
-        course = Course.query.filter_by(course_code=course_code, instructor_id=staff.id).first()
-        if not course:
+        # Verify the staff member teaches this course (check many-to-many relationship)
+        course = Course.query.filter_by(course_code=course_code).first()
+        if not course or staff not in course.instructors.all():
             flash('You are not authorized to manage attendance for this course.', 'error')
             return redirect(url_for('staff_bp.manage_classes'))
         
@@ -202,9 +205,9 @@ def stop_attendance(course_code):
             flash('Staff profile not found.', 'error')
             return redirect(url_for('staff_bp.view_class', course_code=course_code))
         
-        # Verify the staff member teaches this course
-        course = Course.query.filter_by(course_code=course_code, instructor_id=staff.id).first()
-        if not course:
+        # Verify the staff member teaches this course (check many-to-many relationship)
+        course = Course.query.filter_by(course_code=course_code).first()
+        if not course or staff not in course.instructors.all():
             flash('You are not authorized to manage attendance for this course.', 'error')
             return redirect(url_for('staff_bp.manage_classes'))
         
@@ -246,9 +249,9 @@ def get_course_qr(course_code):
         if not staff:
             return jsonify({'success': False, 'error': 'Staff profile not found'})
         
-        # Verify the staff member teaches this course
-        course = Course.query.filter_by(course_code=course_code, instructor_id=staff.id).first()
-        if not course:
+        # Verify the staff member teaches this course (check many-to-many relationship)
+        course = Course.query.filter_by(course_code=course_code).first()
+        if not course or staff not in course.instructors.all():
             return jsonify({'success': False, 'error': 'Unauthorized'})
         
         today = date.today()
@@ -360,8 +363,8 @@ def mark_attendance_exception(course_code):
         if not staff:
             return jsonify({'success': False, 'error': 'Staff not found'})
             
-        course = Course.query.filter_by(course_code=course_code, instructor_id=staff.id).first()
-        if not course:
+        course = Course.query.filter_by(course_code=course_code).first()
+        if not course or staff not in course.instructors.all():
             return jsonify({'success': False, 'error': 'Course not found or access denied'})
         
         # Check if there's an active attendance session
@@ -439,8 +442,8 @@ def add_student_to_course(course_code):
         if not staff:
             return jsonify({'success': False, 'error': 'Staff not found'})
             
-        course = Course.query.filter_by(course_code=course_code, instructor_id=staff.id).first()
-        if not course:
+        course = Course.query.filter_by(course_code=course_code).first()
+        if not course or staff not in course.instructors.all():
             return jsonify({'success': False, 'error': 'Course not found or access denied'})
         
         # Check if student already exists in this course
@@ -502,8 +505,8 @@ def remove_student_from_course(course_code):
         if not staff:
             return jsonify({'success': False, 'error': 'Staff not found'})
             
-        course = Course.query.filter_by(course_code=course_code, instructor_id=staff.id).first()
-        if not course:
+        course = Course.query.filter_by(course_code=course_code).first()
+        if not course or staff not in course.instructors.all():
             return jsonify({'success': False, 'error': 'Course not found or access denied'})
         
         # Find the student
@@ -551,8 +554,8 @@ def export_attendance_excel(course_code):
         if not staff:
             return jsonify({'success': False, 'error': 'Staff not found'})
             
-        course = Course.query.filter_by(course_code=course_code, instructor_id=staff.id).first()
-        if not course:
+        course = Course.query.filter_by(course_code=course_code).first()
+        if not course or staff not in course.instructors.all():
             return jsonify({'success': False, 'error': 'Course not found or access denied'})
         
         # Get all students and attendance data (reuse existing logic)
@@ -599,19 +602,27 @@ def export_attendance_excel(course_code):
         ws = wb.active
         ws.title = f"{course_code} Attendance"
         
-        # Header row
-        headers = ['Name', 'PRN', 'Email'] + [date.strftime('%m/%d') for date in attendance_dates] + ['Attendance %']
+        # Add title row
+        ws.merge_cells('A1:Z1')
+        title_cell = ws['A1']
+        title_cell.value = f"{course_code} - Attendance Record"
+        title_cell.font = Font(bold=True, size=14, color="FFFFFF")
+        title_cell.fill = PatternFill(start_color="366092", end_color="366092", fill_type="solid")
+        title_cell.alignment = Alignment(horizontal="center", vertical="center")
+        
+        # Header row (starting at row 2)
+        headers = ['Name', 'PRN', 'Email'] + [date.strftime('%m/%d/%Y') for date in attendance_dates] + ['Attendance %']
         
         # Add headers with styling
         for col, header in enumerate(headers, 1):
-            cell = ws.cell(row=1, column=col, value=header)
+            cell = ws.cell(row=2, column=col, value=header)
             cell.font = Font(bold=True)
             cell.fill = PatternFill(start_color="366092", end_color="366092", fill_type="solid")
             cell.font = Font(color="FFFFFF", bold=True)
             cell.alignment = Alignment(horizontal="center")
         
         # Add student data
-        for row, student in enumerate(students, 2):
+        for row, student in enumerate(students, 3):
             ws.cell(row=row, column=1, value=student.name)
             ws.cell(row=row, column=2, value=student.prn)
             ws.cell(row=row, column=3, value=student.email)

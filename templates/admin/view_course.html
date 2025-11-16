@@ -197,10 +197,17 @@
                 <div class="card-header">
                     <h1 class="card-title">📚 {{ course.course_name }} - Course Details</h1>
                     <p class="card-subtitle">
+                        {% set instructors_list = course.instructors | list %}
                         Course Code: {{ course.course_code }}
-                        | Instructor: {{ course.instructor.name }}
+                        | Instructor{% if instructors_list|length > 1 %}s{% endif %}: 
+                        {% if instructors_list %}
+                            {% for instructor in instructors_list %}
+                                {{ instructor.name }}{% if not loop.last %}, {% endif %}
+                            {% endfor %}
+                        {% else %}
+                            N/A
+                        {% endif %}
                         | Total Students: {{ course.students|length }}
-                        | Department: {{ course.instructor.department }}
                     </p>
                 </div>
                 
@@ -225,13 +232,30 @@
                             <span class="stat-number" id="totalStudents">{{ course.students|length }}</span>
                             <span class="stat-label">Total Students</span>
                         </div>
+                        {% set instructors_list = course.instructors | list %}
                         <div class="stat-item">
-                            <span class="stat-number checked-in">{{ course.instructor.name }}</span>
-                            <span class="stat-label">Instructor</span>
+                            <span class="stat-number checked-in">
+                                {% if instructors_list %}
+                                    {% for instructor in instructors_list %}
+                                        {{ instructor.name }}{% if not loop.last %}<br>{% endif %}
+                                    {% endfor %}
+                                {% else %}
+                                    N/A
+                                {% endif %}
+                            </span>
+                            <span class="stat-label">Instructor{% if instructors_list|length > 1 %}s{% endif %}</span>
                         </div>
                         <div class="stat-item">
-                            <span class="stat-number">{{ course.instructor.department }}</span>
-                            <span class="stat-label">Department</span>
+                            <span class="stat-number">
+                                {% if instructors_list %}
+                                    {% for instructor in instructors_list %}
+                                        {{ instructor.department }}{% if not loop.last %}<br>{% endif %}
+                                    {% endfor %}
+                                {% else %}
+                                    N/A
+                                {% endif %}
+                            </span>
+                            <span class="stat-label">Department{% if instructors_list|length > 1 %}s{% endif %}</span>
                         </div>
                     </div>
                 </div>

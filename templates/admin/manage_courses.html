@@ -159,6 +159,7 @@
                                     <th>Department</th>
                                     <th>Students</th>
                                     <th>Created</th>
+                                    <th>Actions</th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -171,19 +172,44 @@
                                             </button>
                                         </td>
                                         <td>{{ course.course_name }}</td>
-                                        <td>{{ course.instructor.name }}</td>
-                                        <td>{{ course.instructor.department }}</td>
+                                        <td>
+                                            {% set instructors_list = course.instructors | list %}
+                                            {% if instructors_list %}
+                                                {% for instructor in instructors_list %}
+                                                    {{ instructor.name }}{% if not loop.last %}, {% endif %}
+                                                {% endfor %}
+                                            {% else %}
+                                                N/A
+                                            {% endif %}
+                                        </td>
+                                        <td>
+                                            {% set instructors_list = course.instructors | list %}
+                                            {% if instructors_list %}
+                                                {% for instructor in instructors_list %}
+                                                    {{ instructor.department }}{% if not loop.last %}, {% endif %}
+                                                {% endfor %}
+                                            {% else %}
+                                                N/A
+                                            {% endif %}
+                                        </td>
                                         <td>
                                             <span class="status-badge status-checked-in">
                                                 ✅ {{ course.students|length }} students
                                             </span>
                                         </td>
                                         <td>{{ course.created_at.strftime('%Y-%m-%d %H:%M') if course.created_at else 'N/A' }}</td>
+                                        <td>
+                                            <button type="button" class="btn btn-danger" 
+                                                    onclick="confirmDeleteCourse('{{ course.course_code }}', '{{ course.course_name }}', {{ course.students|length }})"
+                                                    style="padding: 0.5rem 1rem; font-size: 0.875rem; display: inline-flex; align-items: center; gap: 0.25rem;">
+                                                <img src="{{ url_for('static', filename='icons/trash.svg') }}" alt="Delete" style="width: 16px; height: 16px; filter: brightness(0) invert(1);">
+                                            </button>
+                                        </td>
                                     </tr>
                                     {% endfor %}
                                 {% else %}
                                     <tr>
-                                        <td colspan="6" class="no-data">No courses yet. Click "Create Course" to get started.</td>
+                                        <td colspan="7" class="no-data">No courses yet. Click "Create Course" to get started.</td>
                                     </tr>
                                 {% endif %}
                             </tbody>
@@ -223,6 +249,40 @@
                 }
             });
         });
+
+        // Delete course functionality
+        let courseToDelete = null;
+
+        function confirmDeleteCourse(courseCode, courseName, studentCount) {
+            courseToDelete = courseCode;
+            const message = `Are you sure you want to delete the course:\n\n${courseCode} - ${courseName}\n\nThis will permanently delete:\n• ${studentCount} student enrollments\n• All attendance records\n• All instructor assignments\n\nThis action CANNOT be undone!`;
+            
+            if (confirm(message)) {
+                deleteCourse(courseCode);
+            }
+        }
+
+        function deleteCourse(courseCode) {
+            fetch(`/admin/delete-course/${courseCode}`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                }
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    alert('✅ Course deleted successfully!');
+                    location.reload();
+                } else {
+                    alert('❌ Error: ' + (data.error || 'Unknown error occurred'));
+                }
+            })
+            .catch(error => {
+                console.error('Error:', error);
+                alert('❌ An error occurred while deleting the course');
+            });
+        }
     </script>
 </body>
 </html>
