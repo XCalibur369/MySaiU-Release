@@ -79,7 +79,7 @@ def login():
     oauth = get_google_oauth()
     if oauth and hasattr(oauth, 'google'):
         # For now, use the ngrok URL for OAuth (since that's what's configured in Google Console)
-        redirect_uri = 'https://63df4a45d039.ngrok-free.app/callback'
+        redirect_uri = 'https://87f991accb0d.ngrok-free.app/callback'
         print(f"DEBUG: Using hardcoded ngrok redirect URI: {redirect_uri}")
         
         # Add prompt=select_account to force account selection even with single account
