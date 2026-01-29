@@ -4,6 +4,7 @@ import os
 from dotenv import load_dotenv
 from datetime import datetime, timedelta, time, date
 from models import db, User, LunchBatch, LunchBatchMember, Course, CourseStudent, CourseInstructor, Staff
+import pymysql
 
 from Bifrost.admin_routes import admin_bp
 from Bifrost.staff_routes import staff_bp
@@ -17,8 +18,15 @@ load_dotenv()
 app = Flask(__name__)
 app.secret_key = os.getenv('SECRET_KEY', 'your-secret-key-here')
 
+# Get database configuration from environment variables
+DB_USER = os.getenv('DB_USER', 'root')
+DB_PASSWORD = os.getenv('DB_PASSWORD', '')
+DB_HOST = os.getenv('DB_HOST', 'localhost')
+DB_PORT = os.getenv('DB_PORT', '3306')
+DB_NAME = os.getenv('DB_NAME', 'Heimdall_Alpha')
+
 # MySQL Database Configuration
-app.config['SQLALCHEMY_DATABASE_URI'] = 'mysql+pymysql://root:senag401@localhost:5050/Heimdall_Alpha'
+app.config['SQLALCHEMY_DATABASE_URI'] = f'mysql+pymysql://{DB_USER}:{DB_PASSWORD}@{DB_HOST}:{DB_PORT}/{DB_NAME}'
 app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
 
 # Add headers for external access
@@ -86,6 +94,25 @@ def landing():
 
 def init_db():
     """Initialize database with admin user"""
+    # First, create the database if it doesn't exist
+    try:
+        connection = pymysql.connect(
+            host=DB_HOST,
+            user=DB_USER,
+            password=DB_PASSWORD,
+            port=int(DB_PORT)
+        )
+        cursor = connection.cursor()
+        cursor.execute(f"CREATE DATABASE IF NOT EXISTS {DB_NAME}")
+        connection.commit()
+        cursor.close()
+        connection.close()
+        print(f"Database '{DB_NAME}' ready")
+    except Exception as e:
+        print(f"Error creating database: {str(e)}")
+        raise
+    
+    # Now initialize tables and admin user
     with app.app_context():
         db.create_all()
         
