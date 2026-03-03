@@ -37,9 +37,11 @@ def view_courses():
         CourseStudent, Course.course_code == CourseStudent.course_code
     ).filter(CourseStudent.email == user_email).all()
     
-    # Get active QR sessions for courses
+    # Get active QR sessions and attendance status for courses
     today = date.today()
     active_sessions = {}
+    attendance_status = {}
+    
     for course, student_record in enrolled_courses:
         active_session = CourseAttendanceSession.query.filter_by(
             course_code=course.course_code,
@@ -47,11 +49,29 @@ def view_courses():
             is_active=True
         ).first()
         active_sessions[course.course_code] = active_session
+        
+        # Check if student has already marked attendance today
+        if active_session:
+            attendance_record = CourseAttendance.query.filter_by(
+                session_id=active_session.id,
+                student_id=student_record.id
+            ).first()
+            
+            attendance_status[course.course_code] = {
+                'marked': attendance_record and attendance_record.status == 'P',
+                'record': attendance_record
+            }
+        else:
+            attendance_status[course.course_code] = {
+                'marked': False,
+                'record': None
+            }
     
     return render_template('students/view_courses.html',
                          user_email=user_email,
                          enrolled_courses=enrolled_courses,
-                         active_sessions=active_sessions)
+                         active_sessions=active_sessions,
+                         attendance_status=attendance_status)
 
 @student_bp.route('/api/courses/status')
 def course_status_api():
@@ -179,11 +199,25 @@ def checkin_course(course_code):
         is_active=True
     ).first()
     
+    # Check if student has already marked attendance for today
+    already_marked = False
+    attendance_record = None
+    if active_session:
+        attendance_record = CourseAttendance.query.filter_by(
+            session_id=active_session.id,
+            student_id=enrollment.id
+        ).first()
+        
+        if attendance_record and attendance_record.status == 'P':
+            already_marked = True
+    
     return render_template('students/checkin_course.html',
                          user_email=user_email,
                          course=course,
                          enrollment=enrollment,
-                         active_session=active_session)
+                         active_session=active_session,
+                         already_marked=already_marked,
+                         attendance_record=attendance_record)
 
 @student_bp.route('/submit-attendance', methods=['POST'])
 def submit_attendance():
@@ -582,9 +616,14 @@ def scan_attendance_qr_code(course_code):
             
             # If already marked as Present, don't allow re-marking
             if existing_attendance.status == 'P':
-                return jsonify({'success': False, 'error': 'You have already marked attendance for this session'})
+                course = Course.query.filter_by(course_code=course_code).first()
+                course_title = course.course_name if course else course_code
+                return jsonify({
+                    'success': False, 
+                    'error': f'You have already marked attendance for {course_title}. Once marked present, you cannot check in again for this session.'
+                })
             
-            # Update existing record from Absent to Present
+            # If status is Absent, update to Present (this handles the case where attendance was pre-marked as absent)
             print(f"Updating existing attendance record from {existing_attendance.status} to P")
             existing_attendance.status = 'P'
             existing_attendance.marked_at = current_datetime
@@ -638,8 +677,8 @@ def scan_attendance_qr_code(course_code):
         
         print(f"Final token to validate: {token}")
         
-        # Validate the course attendance token (15 seconds allows for 1.5x the 10-second refresh cycle)
-        is_valid, valid_timestamp = validate_course_qr_token(course_code, token, max_age_seconds=10)
+        # Validate the course attendance token (6 seconds - current token only)
+        is_valid, valid_timestamp = validate_course_qr_token(course_code, token, max_age_seconds=6)
         print(f"Token validation result: valid={is_valid}, timestamp={valid_timestamp}")
         
         if not is_valid:
@@ -648,6 +687,35 @@ def scan_attendance_qr_code(course_code):
         
         # Create attendance record
         print(f"Creating attendance record with session_id={active_session.id}, student_id={course_student.id}, course_code={course_code}")
+        
+        # Double-check that no attendance record was created between our check and now (race condition protection)
+        final_check = CourseAttendance.query.filter_by(
+            session_id=active_session.id,
+            student_id=course_student.id
+        ).first()
+        
+        if final_check:
+            print(f"RACE CONDITION DETECTED: Attendance record created between checks")
+            if final_check.status == 'P':
+                course = Course.query.filter_by(course_code=course_code).first()
+                course_title = course.course_name if course else course_code
+                return jsonify({
+                    'success': False, 
+                    'error': f'You have already marked attendance for {course_title}. Once marked present, you cannot check in again for this session.'
+                })
+            else:
+                # Update the existing record
+                final_check.status = 'P'
+                final_check.marked_at = current_datetime
+                db.session.commit()
+                
+                course = Course.query.filter_by(course_code=course_code).first()
+                course_title = course.course_name if course else course_code
+                return jsonify({
+                    'success': True,
+                    'message': f'Attendance marked for {course_title}!'
+                })
+        
         attendance_record = CourseAttendance(
             session_id=active_session.id,
             student_id=course_student.id,
@@ -665,7 +733,18 @@ def scan_attendance_qr_code(course_code):
         except Exception as e:
             print(f"ERROR committing attendance record: {e}")
             db.session.rollback()
-            return jsonify({'success': False, 'error': f'Database error: {str(e)}'})
+            
+            # Check if this was a duplicate entry error (unique constraint violation)
+            error_str = str(e).lower()
+            if 'duplicate' in error_str or 'unique' in error_str or 'constraint' in error_str:
+                course = Course.query.filter_by(course_code=course_code).first()
+                course_title = course.course_name if course else course_code
+                return jsonify({
+                    'success': False, 
+                    'error': f'You have already marked attendance for {course_title}. Once marked present, you cannot check in again for this session.'
+                })
+            else:
+                return jsonify({'success': False, 'error': f'Database error: {str(e)}'})
         
         course = Course.query.filter_by(course_code=course_code).first()
         course_title = course.course_name if course else course_code

@@ -6,6 +6,54 @@
     <title>My Courses - MySaiU</title>
     <link rel="stylesheet" href="{{ url_for('static', filename='css/Asgard.css') }}">
     <link rel="icon" href="{{ url_for('static', filename='icons/saiutitle.png') }}" type="image/png">
+    <style>
+        .status-dot {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            flex-shrink: 0;
+        }
+        
+        .status-dot.active {
+            background-color: #4CAF50;
+            box-shadow: 0 0 8px rgba(76, 175, 80, 0.6);
+        }
+        
+        .status-dot.inactive {
+            background-color: #f44336;
+            box-shadow: 0 0 8px rgba(244, 67, 54, 0.6);
+        }
+        
+        .status-dot.marked {
+            background-color: #4CAF50;
+            box-shadow: 0 0 8px rgba(76, 175, 80, 0.8);
+            border: 2px solid #fff;
+        }
+        
+        .status-text.active {
+            color: #4CAF50;
+            font-weight: 600;
+        }
+        
+        .status-text.inactive {
+            color: #f44336;
+            font-weight: 600;
+        }
+        
+        .status-text.marked {
+            color: #4CAF50;
+            font-weight: 700;
+        }
+        
+        .card.active-session {
+            border: 2px solid rgba(76, 175, 80, 0.3);
+            box-shadow: 0 0 20px rgba(76, 175, 80, 0.1);
+        }
+        
+        .btn:disabled {
+            cursor: not-allowed;
+        }
+    </style>
         <!-- QR Scanning Libraries -->
     <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>
     <!-- Removed lunch-scanner.js as it conflicts with course attendance scanning -->
@@ -40,22 +88,31 @@
                             
                             <!-- Attendance Status -->
                             <div class="attendance-status" style="margin: 1rem 0; display: flex; align-items: center; gap: 0.75rem;">
-                                <div class="status-dot {% if course.course_code in active_sessions and active_sessions[course.course_code] %}active{% else %}inactive{% endif %}"></div>
-                                <span class="status-text">
-                                    {% if course.course_code in active_sessions and active_sessions[course.course_code] %}
-                                    ✅ Attendance Session Active
-                                    {% else %}
-                                    ❌ No Active Session
-                                    {% endif %}
-                                </span>
+                                {% if attendance_status[course.course_code]['marked'] %}
+                                <div class="status-dot marked"></div>
+                                <span class="status-text marked">✅ Attendance Marked</span>
+                                {% elif course.course_code in active_sessions and active_sessions[course.course_code] %}
+                                <div class="status-dot active"></div>
+                                <span class="status-text active">🟢 Session Active - Ready to Check In</span>
+                                {% else %}
+                                <div class="status-dot inactive"></div>
+                                <span class="status-text inactive">❌ No Active Session</span>
+                                {% endif %}
                             </div>
                         </div>
                         
                         <!-- Course Actions -->
                         <div class="card-footer">
-                            {% if course.course_code in active_sessions and active_sessions[course.course_code] %}
+                            {% if attendance_status[course.course_code]['marked'] %}
+                            <button class="btn btn-success" disabled style="width: 100%; margin-bottom: 0.5rem; opacity: 0.7;">
+                                ✅ Attendance Already Marked
+                            </button>
+                            <p style="font-size: 0.85rem; color: rgba(76, 175, 80, 0.8); text-align: center; margin: 0;">
+                                Marked at {{ attendance_status[course.course_code]['record'].marked_at.strftime('%I:%M %p') }}
+                            </p>
+                            {% elif course.course_code in active_sessions and active_sessions[course.course_code] %}
                             <button type="button" class="btn btn-success" style="width: 100%; margin-bottom: 0.5rem;"
-                                    onclick="openScanner('{{ course.course_code }}', '{{ course.course_title }}')">
+                                    onclick="openScanner('{{ course.course_code }}', '{{ course.course_name }}')">
                                 📱 Check In with QR Code
                             </button>
                             <p style="font-size: 0.85rem; color: rgba(255, 255, 255, 0.7); text-align: center; margin: 0;">

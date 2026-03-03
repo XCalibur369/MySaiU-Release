@@ -1,0 +1,15 @@
+# Use the same base image as the main app
+FROM python:3.11-slim
+
+# Set working directory
+WORKDIR /app
+
+# Copy requirements and install dependencies
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
+
+# Copy application files
+COPY . .
+
+# Run the database initialization
+CMD ["python", "init_db_job.py"]

@@ -55,9 +55,13 @@
                         <label for="students_csv" class="form-label">Student List (CSV File)</label>
                         <input type="file" id="students_csv" name="students_csv" class="form-input" 
                                accept=".csv" required>
-                        <small class="form-help">
-                            Upload a CSV file with columns: Name, PRN, email
-                        </small>
+                        <div class="csv-format-help" style="margin-top: 0.5rem; padding: 1rem; background: #1a1a1a; color: white; border-radius: 4px; border-left: 4px solid #007bff;">
+                            <strong>📋 CSV Format Requirements:</strong>
+                            <ul style="margin: 0.5rem 0; padding-left: 1.5rem;">
+                                <li><strong>Required columns:</strong> Name, PRN, Email</li>
+                                </ul>
+                            <small style="color: #ccc;">💡 The system will automatically match common column name variations</small>
+                        </div>
                     </div>
                     
                     <div class="form-actions">

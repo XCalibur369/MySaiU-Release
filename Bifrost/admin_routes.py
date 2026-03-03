@@ -299,17 +299,48 @@ def create_course():
                 csv_content = students_csv.read().decode('utf-8')
                 csv_reader = csv.DictReader(io.StringIO(csv_content))
                 
+                # Debug: Check available columns
+                available_columns = csv_reader.fieldnames
+                print(f"Available CSV columns: {available_columns}")
+                
                 students_added = 0
                 students_with_errors = []
                 
-                for row in csv_reader:
+                for row_num, row in enumerate(csv_reader, start=2):
                     try:
-                        name = row.get('Name', '').strip()
-                        prn = row.get('PRN', '').strip()
-                        email = row.get('email', '').strip()
+                        print(f"Processing row {row_num}: {row}")
+                        
+                        # Flexible column name matching (case insensitive)
+                        name = None
+                        prn = None
+                        email = None
+                        
+                        # Check for name variations
+                        for col in ['Name', 'name', 'NAME', 'Names', 'names', 'NAMES', 'Student Name', 'student_name']:
+                            if col in row and row[col] and row[col].strip():
+                                name = row[col].strip()
+                                break
+                        
+                        # Check for PRN variations
+                        for col in ['PRN', 'prn', 'PrN', 'Prn', 'PRN Number', 'prn_number']:
+                            if col in row and row[col] and row[col].strip():
+                                prn = row[col].strip()
+                                break
+                        
+                        # Check for email variations
+                        for col in ['Email', 'email', 'EMAIL', 'emails', 'EMAILS', 'EMail', 'Email Address', 'email_address']:
+                            if col in row and row[col] and row[col].strip():
+                                email = row[col].strip()
+                                break
+                        
+                        print(f"Extracted: name='{name}', prn='{prn}', email='{email}'")
                         
                         if not name or not prn or not email:
-                            students_with_errors.append(f"Row with incomplete data: {row}")
+                            missing_fields = []
+                            if not name: missing_fields.append("Name")
+                            if not prn: missing_fields.append("PRN") 
+                            if not email: missing_fields.append("Email")
+                            students_with_errors.append(f"Row {row_num}: Missing required fields: {', '.join(missing_fields)}")
                             continue
                         
                         # Create student record for this course
@@ -333,7 +364,7 @@ def create_course():
                         students_added += 1
                         
                     except Exception as student_error:
-                        students_with_errors.append(f"Error processing {row.get('Name', 'Unknown')}: {str(student_error)}")
+                        students_with_errors.append(f"Row {row_num}: Error processing {name or 'Unknown'}: {str(student_error)}")
                         continue
                 
                 db.session.commit()
@@ -344,6 +375,14 @@ def create_course():
                     success_msg += f' Note: {len(students_with_errors)} rows had errors and were skipped.'
                 
                 flash(success_msg, 'success')
+                
+                # Show detailed errors if any
+                if students_with_errors:
+                    error_details = '; '.join(students_with_errors[:5])  # Show first 5 errors
+                    if len(students_with_errors) > 5:
+                        error_details += f' ... and {len(students_with_errors) - 5} more errors'
+                    flash(f'CSV Import Errors: {error_details}', 'error')
+                
                 return redirect(url_for('admin_bp.admin_main'))
                 
             except Exception as e:

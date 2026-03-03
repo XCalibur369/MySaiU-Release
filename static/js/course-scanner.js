@@ -233,14 +233,15 @@ function submitCourseQRCode() {
     console.log('Is Manual Entry:', isManualEntry);
     console.log('Is Scanning:', isScanning);
     
-    // Submit to server
-    fetch('/student/submit-attendance', {
+    // Submit to server - use the correct endpoint with course code
+    fetch(`/student/scan-attendance-qr/${currentCourseCode}`, {
         method: 'POST',
         headers: {
             'Content-Type': 'application/json',
         },
         body: JSON.stringify({
-            qr_data: qrCode,
+            code: qrCode,
+            qr_data: qrCode,  // Send both for compatibility
             manual_entry: isManualEntry  // Flag camera vs manual entry
         })
     })

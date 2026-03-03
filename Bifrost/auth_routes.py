@@ -9,8 +9,12 @@ import os
 import secrets
 import hashlib
 from datetime import datetime, timedelta
+from oauth_uri_manager import OAuthURIManager, create_oauth_uri_manager
 
 auth_bp = Blueprint('auth', __name__)
+
+# Global OAuth URI Manager instance (will be initialized when app is available)
+_oauth_uri_manager = None
 
 def create_user_session(email, role, is_special_case=False):
     """Create user session and optionally set remember me cookie"""
@@ -73,14 +77,54 @@ def get_google_oauth():
     oauth = current_app.extensions.get('authlib.integrations.flask_client')
     return oauth
 
+def get_oauth_uri_manager():
+    """Get OAuth URI Manager instance from app extensions"""
+    from flask import current_app
+    
+    # Try to get from app extensions first
+    uri_manager = current_app.extensions.get('oauth_uri_manager')
+    if uri_manager:
+        return uri_manager
+    
+    # Fall back to creating a new instance (shouldn't normally happen)
+    global _oauth_uri_manager
+    if _oauth_uri_manager is None:
+        try:
+            _oauth_uri_manager = create_oauth_uri_manager(current_app)
+        except Exception as e:
+            # Log error but don't fail completely - fall back to hardcoded URIs
+            print(f"Warning: Failed to initialize OAuth URI Manager: {e}")
+            _oauth_uri_manager = None
+    
+    return _oauth_uri_manager
+
+def get_dynamic_redirect_uri():
+    """Get dynamic redirect URI using OAuthURIManager or fall back to hardcoded"""
+    try:
+        uri_manager = get_oauth_uri_manager()
+        if uri_manager:
+            return uri_manager.get_redirect_uri('auth.callback')
+    except Exception as e:
+        print(f"Warning: Failed to generate dynamic redirect URI: {e}")
+    
+    # Fall back to original hardcoded logic for backward compatibility
+    from flask import current_app
+    if current_app.config.get('DEBUG', False):
+        # Development - use localhost
+        return 'http://localhost:5000/callback'
+    else:
+        # Production - use HTTPS for security
+        return url_for('auth.callback', _external=True, _scheme='https')
+
 @auth_bp.route('/login')
 def login():
     """Initiate Google OAuth login with account selection"""
     oauth = get_google_oauth()
     if oauth and hasattr(oauth, 'google'):
-        # For now, use the ngrok URL for OAuth (since that's what's configured in Google Console)
-        redirect_uri = 'https://dc5ff5cb64af.ngrok-free.app/callback'
-        print(f"DEBUG: Using hardcoded ngrok redirect URI: {redirect_uri}")
+        # Use dynamic redirect URI generation
+        redirect_uri = get_dynamic_redirect_uri()
+        
+        print(f"DEBUG: Using redirect URI: {redirect_uri}")
         
         # Add prompt=select_account to force account selection even with single account
         return oauth.google.authorize_redirect(
@@ -97,6 +141,19 @@ def callback():
     oauth = get_google_oauth()
     if not oauth or not hasattr(oauth, 'google'):
         flash('OAuth not configured properly', 'error')
+        return redirect(url_for('landing'))
+    
+    # Check for OAuth error parameters first
+    error = request.args.get('error')
+    if error:
+        error_description = request.args.get('error_description', 'Unknown OAuth error')
+        flash(f'OAuth error: {error_description}', 'error')
+        return redirect(url_for('landing'))
+    
+    # Check for required OAuth code parameter
+    code = request.args.get('code')
+    if not code:
+        flash('OAuth authorization code not received. Please try logging in again.', 'error')
         return redirect(url_for('landing'))
     
     try:
@@ -162,8 +219,44 @@ def callback():
             return redirect(url_for('landing'))
             
     except Exception as e:
-        flash(f'Authentication error: {str(e)}', 'error')
+        # Handle specific OAuth errors
+        error_msg = str(e)
+        if 'mismatching_state' in error_msg or 'CSRF' in error_msg:
+            flash('Security validation failed. Please clear your browser cookies and try again.', 'error')
+        elif 'invalid_grant' in error_msg:
+            flash('OAuth authorization expired. Please try logging in again.', 'error')
+        elif 'access_denied' in error_msg:
+            flash('Access was denied. Please try logging in again.', 'error')
+        else:
+            flash(f'Authentication error: {error_msg}', 'error')
+        
         return redirect(url_for('landing'))
+
+@auth_bp.route('/callback-debug')
+def callback_debug():
+    """Debug version of callback route to diagnose OAuth issues"""
+    import json
+    from flask import request
+    
+    debug_info = {
+        'method': request.method,
+        'url': request.url,
+        'args': dict(request.args),
+        'headers': {k: v for k, v in request.headers if k.lower() not in ['authorization', 'cookie']},
+        'form': dict(request.form),
+        'json': request.get_json() if request.is_json else None,
+        'content_length': request.content_length,
+        'content_type': request.content_type,
+        'has_code': 'code' in request.args,
+        'has_state': 'state' in request.args,
+        'has_error': 'error' in request.args,
+    }
+    
+    if 'error' in request.args:
+        debug_info['oauth_error'] = request.args.get('error')
+        debug_info['oauth_error_description'] = request.args.get('error_description')
+    
+    return f"<pre>{json.dumps(debug_info, indent=2)}</pre>"
 
 @auth_bp.route('/logout')
 def logout():

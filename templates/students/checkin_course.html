@@ -51,6 +51,39 @@
             font-weight: bold;
         }
         
+        .status-success {
+            color: #4CAF50;
+            font-weight: bold;
+            font-size: 1.2rem;
+        }
+        
+        .already-marked-section {
+            text-align: center;
+            padding: 2rem;
+            background: rgba(76, 175, 80, 0.1);
+            border-radius: 12px;
+            border: 2px solid rgba(76, 175, 80, 0.3);
+        }
+        
+        .success-icon {
+            font-size: 4rem;
+            margin-bottom: 1rem;
+            color: #4CAF50;
+        }
+        
+        .attendance-locked-message {
+            background: rgba(255, 193, 7, 0.1);
+            border: 1px solid rgba(255, 193, 7, 0.3);
+            border-radius: 8px;
+            padding: 1rem;
+            margin-top: 1.5rem;
+            color: #FFC107;
+        }
+        
+        .attendance-locked-message p {
+            margin: 0.5rem 0;
+        }
+        
         .scan-button {
             background: linear-gradient(135deg, #4CAF50, #45a049);
             color: white;
@@ -107,7 +140,12 @@
                 </div>
                 
                 <div class="attendance-status">
-                    {% if active_session %}
+                    {% if already_marked %}
+                    <p class="status-success">✅ Attendance already marked!</p>
+                    <p style="color: rgba(255, 255, 255, 0.7); margin: 0;">
+                        Marked at {{ attendance_record.marked_at.strftime('%I:%M %p on %B %d, %Y') }}
+                    </p>
+                    {% elif active_session %}
                     <p class="status-active">🟩 Attendance session is active!</p>
                     <p style="color: rgba(255, 255, 255, 0.7); margin: 0;">
                         Session started at {{ active_session.started_at.strftime('%I:%M %p') }}
@@ -120,7 +158,21 @@
                     {% endif %}
                 </div>
                 
-                {% if active_session %}
+                {% if already_marked %}
+                <div class="already-marked-section">
+                    <div class="success-icon">✅</div>
+                    <p><strong>Attendance Successfully Marked!</strong></p>
+                    <p>You have already checked in for today's class.</p>
+                    <p style="color: rgba(255, 255, 255, 0.7);">
+                        <strong>Time:</strong> {{ attendance_record.marked_at.strftime('%I:%M %p') }}<br>
+                        <strong>Date:</strong> {{ attendance_record.marked_at.strftime('%B %d, %Y') }}
+                    </p>
+                    <div class="attendance-locked-message">
+                        <p>🔒 <strong>Attendance Locked</strong></p>
+                        <p>Once marked present, you cannot check in again for this session.</p>
+                    </div>
+                </div>
+                {% elif active_session %}
                 <div class="scanner-section">
                     <button type="button" class="scan-button" onclick="openCourseScanner('{{ course.course_code }}', '{{ course.course_name }}')">
                         📱 Scan QR Code to Check In
