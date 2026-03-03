@@ -159,8 +159,7 @@ def init_db_endpoint():
             db.session.add(admin_user)
             created_users.append(admin_email)
         
-        # Remove the incorrect user if it exists
-        incorrect_user = User.query.filter_by(email='mohan.abhinav.kumar@gmail.com').first()
+        incorrect_user = User.query.filter_by(email = 'mohan.abhinav.kumar@gmail.com').first()
         if incorrect_user:
             db.session.delete(incorrect_user)
             print("Removed incorrect user: mohan.abhinav.kumar@gmail.com")
