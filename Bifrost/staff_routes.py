@@ -51,7 +51,6 @@ def view_class(course_code):
     if check:
         return check
     
-    # Get the current staff member
     user_email = session.get('user_email')
     staff = Staff.query.filter_by(email=user_email).first()
     
@@ -59,51 +58,54 @@ def view_class(course_code):
         flash('Staff profile not found. Please contact administrator.', 'error')
         return redirect(url_for('staff_bp.manage_classes'))
     
-    # Get the course and verify the staff member teaches it (check many-to-many relationship)
     course = Course.query.filter_by(course_code=course_code).first_or_404()
     if staff not in course.instructors.all():
         flash('You are not authorized to view this course.', 'error')
         return redirect(url_for('staff_bp.manage_classes'))
     
-    # Get all students in this course
     students = CourseStudent.query.filter_by(course_code=course_code).all()
     
-    # Get today's attendance session if it exists
     today = date.today()
+    # Get the most recently started session today (active or not)
     attendance_session = CourseAttendanceSession.query.filter_by(
-        course_code=course_code, 
+        course_code=course_code,
         date=today
-    ).first()
-    
-    # Get attendance data for displaying
+    ).order_by(CourseAttendanceSession.session_number.desc()).first()
+
+    # Build attendance data keyed by session_id (not date) to support multiple sessions/day
     attendance_data = {}
-    attendance_dates = []
-    
+    all_sessions = []
+
     if students:
-        # Get all attendance sessions for this course (for date columns)
-        all_sessions = CourseAttendanceSession.query.filter_by(course_code=course_code).order_by(CourseAttendanceSession.date).all()
-        attendance_dates = [session_record.date for session_record in all_sessions]
-        
-        # Get attendance records for all students
+        all_sessions = CourseAttendanceSession.query.filter_by(
+            course_code=course_code
+        ).order_by(CourseAttendanceSession.date, CourseAttendanceSession.session_number).all()
+
+        # Build a map: date -> count of sessions that day (for header logic)
+        from collections import defaultdict
+        sessions_per_date = defaultdict(int)
+        for s in all_sessions:
+            sessions_per_date[s.date] += 1
+
         for student in students:
             student_attendance = {}
-            for session_record in all_sessions:
-                attendance_record = CourseAttendance.query.filter_by(
-                    session_id=session_record.id,
+            for s in all_sessions:
+                rec = CourseAttendance.query.filter_by(
+                    session_id=s.id,
                     student_id=student.id
                 ).first()
-                student_attendance[session_record.date] = attendance_record.status if attendance_record else 'A'
-            
-            # Calculate attendance percentage
-            total_days = len(attendance_dates)
-            present_days = sum(1 for status in student_attendance.values() if status == 'P')
-            attendance_percentage = (present_days / total_days * 100) if total_days > 0 else 0
-            
+                student_attendance[s.id] = {
+                    'status': rec.status if rec else 'A',
+                    'attendance_id': rec.id if rec else None
+                }
+
+            total = len(all_sessions)
+            present = sum(1 for v in student_attendance.values() if v['status'] == 'P')
             attendance_data[student.id] = {
                 'attendance': student_attendance,
-                'percentage': round(attendance_percentage, 1)
+                'percentage': round(present / total * 100, 1) if total > 0 else 0
             }
-    
+
     return render_template('staff/view_class.html',
                          user_email=session.get('user_email'),
                          course=course,
@@ -111,7 +113,8 @@ def view_class(course_code):
                          staff=staff,
                          attendance_session=attendance_session,
                          attendance_data=attendance_data,
-                         attendance_dates=attendance_dates)
+                         all_sessions=all_sessions,
+                         sessions_per_date=dict(sessions_per_date) if all_sessions else {})
 
 @staff_bp.route('/start-attendance/<string:course_code>', methods=['POST'])
 def start_attendance(course_code):
@@ -136,52 +139,50 @@ def start_attendance(course_code):
             return redirect(url_for('staff_bp.manage_classes'))
         
         today = date.today()
-        
-        # Check if session already exists for today
+
+        # Check for any existing session today (most recent first)
         existing_session = CourseAttendanceSession.query.filter_by(
             course_code=course_code,
             date=today
-        ).first()
-        
-        if existing_session:
-            if existing_session.is_active:
-                flash('Attendance session is already active for today.', 'warning')
-            else:
-                # Reactivate existing session
-                existing_session.is_active = True
-                existing_session.started_at = datetime.now()
-                token, timestamp = generate_course_qr_token(course_code)
-                existing_session.current_qr_token = token
-                existing_session.qr_last_updated = timestamp
-                db.session.commit()
-                flash('Attendance session reactivated!', 'success')
+        ).order_by(CourseAttendanceSession.session_number.desc()).first()
+
+        if existing_session and existing_session.is_active:
+            flash('A session is already active.', 'warning')
+        elif existing_session:
+            # Resume the most recent stopped session
+            token, timestamp = generate_course_qr_token(course_code)
+            existing_session.is_active = True
+            existing_session.started_at = datetime.now()
+            existing_session.current_qr_token = token
+            existing_session.qr_last_updated = timestamp
+            db.session.commit()
+            flash(f'Session {existing_session.session_number} resumed!', 'success')
         else:
-            # Create new session
+            # First session of the day
             token, timestamp = generate_course_qr_token(course_code)
             new_session = CourseAttendanceSession(
                 course_code=course_code,
                 date=today,
+                session_number=1,
                 is_active=True,
                 started_at=datetime.now(),
                 current_qr_token=token,
                 qr_last_updated=timestamp
             )
             db.session.add(new_session)
-            db.session.flush()  # Get the session ID
-            
-            # Create attendance records for all students (default 'A')
+            db.session.flush()
+
             students = CourseStudent.query.filter_by(course_code=course_code).all()
             for student in students:
-                attendance_record = CourseAttendance(
+                db.session.add(CourseAttendance(
                     session_id=new_session.id,
                     course_code=course_code,
                     student_id=student.id,
                     status='A'
-                )
-                db.session.add(attendance_record)
-            
+                ))
+
             db.session.commit()
-            flash(f'Attendance session started! New column added for {today.strftime("%Y-%m-%d")}.', 'success')
+            flash('Session 1 started!', 'success')
         
     except Exception as e:
         db.session.rollback()
@@ -213,18 +214,19 @@ def stop_attendance(course_code):
         
         today = date.today()
         
-        # Find and stop the session
+        # Find and stop the active session
         session_record = CourseAttendanceSession.query.filter_by(
             course_code=course_code,
-            date=today
+            date=today,
+            is_active=True
         ).first()
-        
-        if session_record and session_record.is_active:
+
+        if session_record:
             session_record.is_active = False
             session_record.ended_at = datetime.now()
             session_record.current_qr_token = None
             db.session.commit()
-            flash('Attendance session stopped.', 'success')
+            flash(f'Session {session_record.session_number} stopped.', 'success')
         else:
             flash('No active attendance session found for today.', 'warning')
         
@@ -233,6 +235,129 @@ def stop_attendance(course_code):
         flash(f'Error stopping attendance session: {str(e)}', 'error')
     
     return redirect(url_for('staff_bp.view_class', course_code=course_code))
+
+
+@staff_bp.route('/create-new-session/<string:course_code>', methods=['POST'])
+def create_new_session(course_code):
+    """Create an additional attendance session for the same course on the same day"""
+    check = staff_required()
+    if check:
+        return check
+
+    try:
+        user_email = session.get('user_email')
+        staff = Staff.query.filter_by(email=user_email).first()
+        if not staff:
+            flash('Staff profile not found.', 'error')
+            return redirect(url_for('staff_bp.view_class', course_code=course_code))
+
+        course = Course.query.filter_by(course_code=course_code).first()
+        if not course or staff not in course.instructors.all():
+            flash('Not authorized.', 'error')
+            return redirect(url_for('staff_bp.manage_classes'))
+
+        today = date.today()
+
+        # Deactivate any currently active session for today
+        active = CourseAttendanceSession.query.filter_by(
+            course_code=course_code, date=today, is_active=True
+        ).first()
+        if active:
+            active.is_active = False
+            active.ended_at = datetime.now()
+            active.current_qr_token = None
+
+        # Determine next session number
+        existing_count = CourseAttendanceSession.query.filter_by(
+            course_code=course_code, date=today
+        ).count()
+        next_number = existing_count + 1
+
+        token, timestamp = generate_course_qr_token(course_code)
+        new_session = CourseAttendanceSession(
+            course_code=course_code,
+            date=today,
+            session_number=next_number,
+            is_active=True,
+            started_at=datetime.now(),
+            current_qr_token=token,
+            qr_last_updated=timestamp
+        )
+        db.session.add(new_session)
+        db.session.flush()
+
+        students = CourseStudent.query.filter_by(course_code=course_code).all()
+        for student in students:
+            db.session.add(CourseAttendance(
+                session_id=new_session.id,
+                course_code=course_code,
+                student_id=student.id,
+                status='A'
+            ))
+
+        db.session.commit()
+        flash(f'New session ({next_number}) started for {today.strftime("%Y-%m-%d")}.', 'success')
+
+    except Exception as e:
+        db.session.rollback()
+        flash(f'Error creating new session: {str(e)}', 'error')
+
+    return redirect(url_for('staff_bp.view_class', course_code=course_code))
+
+
+@staff_bp.route('/update-attendance', methods=['POST'])
+def update_attendance():
+    """Toggle a single attendance cell P/A via AJAX"""
+    check = staff_required()
+    if check:
+        return jsonify({'success': False, 'error': 'Unauthorized'}), 403
+
+    try:
+        data = request.get_json()
+        session_id = data.get('session_id')
+        student_id = data.get('student_id')
+        new_status = data.get('status')
+
+        if new_status not in ('P', 'A'):
+            return jsonify({'success': False, 'error': 'Invalid status'})
+
+        # Verify staff owns this course
+        user_email = session.get('user_email')
+        staff = Staff.query.filter_by(email=user_email).first()
+        if not staff:
+            return jsonify({'success': False, 'error': 'Staff not found'})
+
+        sess = CourseAttendanceSession.query.get(session_id)
+        if not sess:
+            return jsonify({'success': False, 'error': 'Session not found'})
+
+        course = Course.query.filter_by(course_code=sess.course_code).first()
+        if not course or staff not in course.instructors.all():
+            return jsonify({'success': False, 'error': 'Not authorized for this course'})
+
+        rec = CourseAttendance.query.filter_by(
+            session_id=session_id, student_id=student_id
+        ).first()
+
+        if rec:
+            rec.status = new_status
+            rec.marked_at = datetime.now()
+        else:
+            rec = CourseAttendance(
+                session_id=session_id,
+                course_code=sess.course_code,
+                student_id=student_id,
+                status=new_status,
+                marked_at=datetime.now()
+            )
+            db.session.add(rec)
+
+        db.session.commit()
+        return jsonify({'success': True, 'status': new_status})
+
+    except Exception as e:
+        db.session.rollback()
+        return jsonify({'success': False, 'error': str(e)})
 
 @staff_bp.route('/get-qr/<string:course_code>')
 def get_course_qr(course_code):
@@ -264,8 +389,8 @@ def get_course_qr(course_code):
         if not session_record:
             return jsonify({'success': False, 'error': 'No active session'})
         
-        # Check if QR needs refresh (every 10 seconds)
-        if is_qr_token_expired(session_record.qr_last_updated, 10) or not session_record.current_qr_token:
+        # Check if QR needs refresh (every 6 seconds)
+        if is_qr_token_expired(session_record.qr_last_updated, 6) or not session_record.current_qr_token:
             # Generate new QR
             img_str, token, timestamp = generate_course_qr_image(course_code, session_record.id)
             
@@ -306,9 +431,9 @@ def get_course_qr(course_code):
             # Create QR code
             qr = qrcode.QRCode(
                 version=1,
-                error_correction=qrcode.constants.ERROR_CORRECT_L,
-                box_size=10,
-                border=4,
+                error_correction=qrcode.constants.ERROR_CORRECT_H,
+                box_size=20,
+                border=6,
             )
             
             qr.add_data(json.dumps(qr_data))
@@ -395,7 +520,7 @@ def mark_attendance_exception(course_code):
         if existing_attendance:
             # Update existing attendance to Present
             existing_attendance.status = 'P'
-            existing_attendance.submitted_at = datetime.now()
+            existing_attendance.marked_at = datetime.now()
             action_message = f"Updated {student_enrollment.name}'s attendance to Present"
         else:
             # Create new attendance record

@@ -68,7 +68,54 @@ def create_app():
     app.register_blueprint(admin_bp, url_prefix='/admin')
     app.register_blueprint(staff_bp, url_prefix='/staff')
     app.register_blueprint(student_bp, url_prefix='/student')
-    
+
+    # Run migrations on every startup
+    with app.app_context():
+        from sqlalchemy import text
+        print("🔧 Running startup migrations...")
+
+        try:
+            with db.engine.connect() as conn:
+                # Add session_number column if missing
+                try:
+                    conn.execute(text(
+                        'ALTER TABLE course_attendance_sessions '
+                        'ADD COLUMN session_number INT NOT NULL DEFAULT 1'
+                    ))
+                    conn.commit()
+                    print("✅ Migration: added session_number column")
+                except Exception as e:
+                    print(f"   session_number column: {e}")
+                    conn.rollback()
+
+                # Drop old (course_code, date) unique constraint
+                try:
+                    conn.execute(text(
+                        'ALTER TABLE course_attendance_sessions '
+                        'DROP INDEX unique_course_date_session'
+                    ))
+                    conn.commit()
+                    print("✅ Migration: dropped unique_course_date_session")
+                except Exception as e:
+                    print(f"   drop old constraint: {e}")
+                    conn.rollback()
+
+                # Add new (course_code, date, session_number) unique constraint
+                try:
+                    conn.execute(text(
+                        'ALTER TABLE course_attendance_sessions '
+                        'ADD CONSTRAINT unique_course_date_session_num '
+                        'UNIQUE (course_code, `date`, session_number)'
+                    ))
+                    conn.commit()
+                    print("✅ Migration: added unique_course_date_session_num")
+                except Exception as e:
+                    print(f"   add new constraint: {e}")
+                    conn.rollback()
+
+        except Exception as e:
+            print(f"❌ Migration failed to connect: {e}")
+
     return app
 
 app = create_app()
@@ -227,41 +274,8 @@ def add_user_endpoint(email, role):
 
 @app.route('/init-db')
 def init_database():
-    """Initialize database tables and admin user"""
-    try:
-        # Create all tables
-        db.create_all()
-        
-        # Check if admin user exists
-        admin_user = User.query.filter_by(email='abhinav.k-28@scds.saiuniversity.edu.in').first()
-        
-        if not admin_user:
-            admin_user = User(
-                email='abhinav.k-28@scds.saiuniversity.edu.in',
-                role='admin'
-            )
-            db.session.add(admin_user)
-            db.session.commit()
-            admin_created = True
-        else:
-            admin_created = False
-        
-        # Get table count
-        user_count = User.query.count()
-        
-        return {
-            'status': 'success',
-            'message': 'Database initialized successfully',
-            'tables_created': True,
-            'admin_user_created': admin_created,
-            'total_users': user_count
-        }
-        
-    except Exception as e:
-        return {
-            'status': 'error',
-            'message': str(e)
-        }, 500
+    """Initialize database tables and admin user - alias kept for compatibility"""
+    return init_db_endpoint()
 
 def init_db():
     """Initialize database with admin user"""
@@ -305,6 +319,21 @@ def init_db():
             print("Creating database tables...")
             db.create_all()
             print("✅ Database tables created successfully")
+
+            # Migration: add session_number to course_attendance_sessions if missing
+            try:
+                from sqlalchemy import text, inspect
+                inspector = inspect(db.engine)
+                cols = [c['name'] for c in inspector.get_columns('course_attendance_sessions')]
+                if 'session_number' not in cols:
+                    db.session.execute(text(
+                        'ALTER TABLE course_attendance_sessions '
+                        'ADD COLUMN session_number INT NOT NULL DEFAULT 1'
+                    ))
+                    db.session.commit()
+                    print("✅ Migration: added session_number column")
+            except Exception as me:
+                print(f"Migration note: {me}")
             
             # Check if admin user exists
             admin_user = User.query.filter_by(email='abhinav.k-28@scds.saiuniversity.edu.in').first()

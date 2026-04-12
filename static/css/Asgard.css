@@ -1965,11 +1965,11 @@ select.form-input option {
     min-width: 150px;
 }
 
-.btn-primary {
+.form-actions .btn-primary {
     background: linear-gradient(135deg, #4CAF50 0%, #45a049 100%);
 }
 
-.btn-primary:hover {
+.form-actions .btn-primary:hover {
     background: linear-gradient(135deg, #45a049 0%, #4CAF50 100%);
 }
 
@@ -2472,3 +2472,221 @@ body.modal-open {
         max-width: 300px;
     }
 }
+
+/* ========================================
+   MY STATS PAGE STYLES
+   ======================================== */
+.stats-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+    gap: 1.5rem;
+    margin: 2rem 0;
+}
+
+.stat-card {
+    background: rgba(255,255,255,0.08);
+    border: 1px solid rgba(255,255,255,0.15);
+    border-radius: 12px;
+    padding: 1.5rem;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 1rem;
+}
+
+.stat-card h3 {
+    color: #fff;
+    margin: 0;
+    font-size: 1.1rem;
+    text-align: center;
+}
+
+.course-code-badge {
+    background: rgba(76,175,80,0.2);
+    color: #4CAF50;
+    padding: 0.2rem 0.7rem;
+    border-radius: 20px;
+    font-size: 0.8rem;
+    font-weight: bold;
+}
+
+.donut-wrap {
+    position: relative;
+    width: 120px;
+    height: 120px;
+}
+
+.donut-wrap svg {
+    transform: rotate(-90deg);
+}
+
+.donut-label {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    text-align: center;
+    color: #fff;
+    font-size: 1.1rem;
+    font-weight: bold;
+    pointer-events: none;
+}
+
+.donut-label small {
+    display: block;
+    font-size: 0.65rem;
+    color: rgba(255,255,255,0.6);
+    font-weight: normal;
+}
+
+.stat-numbers {
+    display: flex;
+    gap: 1.5rem;
+    justify-content: center;
+}
+
+.stat-item {
+    text-align: center;
+}
+
+.stat-item .num {
+    font-size: 1.4rem;
+    font-weight: bold;
+}
+
+.stat-item .lbl {
+    font-size: 0.75rem;
+    color: rgba(255,255,255,0.6);
+    margin-top: 0.2rem;
+}
+
+.stats-no-courses {
+    text-align: center;
+    padding: 3rem;
+    color: rgba(255,255,255,0.6);
+}
+
+/* ========================================
+   MY STATS - ROW LAYOUT
+   ======================================== */
+.stats-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    margin-top: 1rem;
+}
+
+.stats-row {
+    display: flex;
+    align-items: center;
+    gap: 1.25rem;
+    background: rgba(255,255,255,0.05);
+    border: 1px solid rgba(255,255,255,0.1);
+    border-radius: 10px;
+    padding: 0.75rem 1.25rem;
+}
+
+.stats-donut {
+    position: relative;
+    width: 60px;
+    height: 60px;
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.stats-pct {
+    position: absolute;
+    font-size: 0.7rem;
+    font-weight: bold;
+    color: #fff;
+    text-align: center;
+    pointer-events: none;
+}
+
+.stats-course-info {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    min-width: 0;
+}
+
+.stats-course-name {
+    color: #fff;
+    font-weight: 600;
+    font-size: 0.95rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.stats-numbers {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    flex-shrink: 0;
+    font-size: 0.85rem;
+}
+
+.stats-num.present { color: #4CAF50; font-weight: 600; }
+.stats-num.absent  { color: #f44336; font-weight: 600; }
+.stats-num.total   { color: rgba(255,255,255,0.6); }
+.stats-sep         { color: rgba(255,255,255,0.3); }
+
+@media (max-width: 600px) {
+    .stats-row {
+        flex-wrap: wrap;
+        gap: 0.75rem;
+    }
+    .stats-numbers {
+        width: 100%;
+        justify-content: flex-end;
+    }
+}
+
+/* ========================================
+   MY STATS - UPDATED ROW LAYOUT
+   ======================================== */
+.stats-left {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    flex-shrink: 0;
+}
+
+.stats-pct-bold {
+    font-size: 1.1rem;
+    font-weight: 700;
+    color: #fff;
+    min-width: 3rem;
+}
+
+.stats-counts {
+    display: flex;
+    gap: 1rem;
+    flex-shrink: 0;
+    align-items: center;
+}
+
+.stats-count {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    font-size: 1rem;
+    font-weight: 700;
+    line-height: 1.1;
+}
+
+.stats-count small {
+    font-size: 0.65rem;
+    font-weight: 400;
+    color: rgba(255,255,255,0.5);
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+}
+
+.stats-count.present { color: #4CAF50; }
+.stats-count.absent  { color: #f44336; }
+.stats-count.total   { color: rgba(255,255,255,0.7); }

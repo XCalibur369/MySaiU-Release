@@ -137,6 +137,10 @@ def delete_staff(staff_id):
             # Delete attendance sessions
             CourseAttendanceSession.query.filter_by(course_code=course_code).delete()
             
+            # Delete course instructor assignments
+            from models import CourseInstructor
+            CourseInstructor.query.filter_by(course_code=course_code).delete()
+            
             # Delete enrolled students
             CourseStudent.query.filter_by(course_code=course_code).delete()
             

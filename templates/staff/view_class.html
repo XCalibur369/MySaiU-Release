@@ -221,35 +221,50 @@
                     <h3>Attendance</h3>
                     <div class="qr-status {% if attendance_session and attendance_session.is_active %}active{% else %}inactive{% endif %}" id="qrStatus">
                         {% if attendance_session and attendance_session.is_active %}
-                            ✅ Attendance is Active
+                            ✅ Session {{ attendance_session.session_number }} Active
                         {% else %}
                             ❌ Attendance is Not Active
                         {% endif %}
                     </div>
                     
                     <div class="qr-controls">
-                        {% if not attendance_session or not attendance_session.is_active %}
-                        <form method="POST" action="{{ url_for('staff_bp.start_attendance', course_code=course.course_code) }}">
-                            <button type="submit" class="btn btn-success" id="startBtn">
-                                Start Attendance Session
+                        {% if not attendance_session %}
+                            {# No sessions at all today — show Start #}
+                            <form method="POST" action="{{ url_for('staff_bp.start_attendance', course_code=course.course_code) }}">
+                                <button type="submit" class="btn btn-success">
+                                    ▶ Start Attendance Session
+                                </button>
+                            </form>
+                        {% elif attendance_session.is_active %}
+                            {# A session is currently running #}
+                            <button type="button" class="btn btn-primary" onclick="showQRModal()">
+                                🪧 Display QR Code
                             </button>
-                        </form>
+                            <form method="POST" action="{{ url_for('staff_bp.stop_attendance', course_code=course.course_code) }}">
+                                <button type="submit" class="btn btn-danger">
+                                    🛑 Stop Session {{ attendance_session.session_number }}
+                                </button>
+                            </form>
+                            <button type="button" class="btn btn-warning" onclick="showExceptionModal()">
+                                ⚠️ Exceptions
+                            </button>
+                            <form method="POST" action="{{ url_for('staff_bp.create_new_session', course_code=course.course_code) }}" style="display:inline;">
+                                <button type="submit" class="btn btn-primary">
+                                    ➕ Create New Session
+                                </button>
+                            </form>
                         {% else %}
-                        <button type="button" class="btn btn-primary" id="showQRBtn" onclick="showQRModal()">
-                            🪧 Display QR Code
-                        </button>
-                        <form method="POST" action="{{ url_for('staff_bp.stop_attendance', course_code=course.course_code) }}">
-                            <button type="submit" class="btn btn-danger" id="stopBtn">
-                                🛑 Stop Session
-                            </button>
-                        </form>
-                        {% endif %}
-                        
-                        <!-- Exceptions Button - Available when session is active -->
-                        {% if attendance_session and attendance_session.is_active %}
-                        <button type="button" class="btn btn-warning" onclick="showExceptionModal()">
-                            ⚠️ Exceptions
-                        </button>
+                            {# Sessions exist but none active — resume or start a new one #}
+                            <form method="POST" action="{{ url_for('staff_bp.start_attendance', course_code=course.course_code) }}">
+                                <button type="submit" class="btn btn-success">
+                                    ▶ Resume Session {{ attendance_session.session_number }}
+                                </button>
+                            </form>
+                            <form method="POST" action="{{ url_for('staff_bp.create_new_session', course_code=course.course_code) }}" style="display:inline;">
+                                <button type="submit" class="btn btn-primary">
+                                    ➕ Create New Session
+                                </button>
+                            </form>
                         {% endif %}
                     </div>
                 </div>
@@ -287,8 +302,14 @@
                                 <th>Name</th>
                                 <th>PRN</th>
                                 <th>Email</th>
-                                {% for date in attendance_dates %}
-                                <th class="attendance-date">{{ date.strftime('%m/%d') }}</th>
+                                {% for s in all_sessions %}
+                                <th class="attendance-date">
+                                    {% if sessions_per_date[s.date] > 1 %}
+                                        {{ s.date.strftime('%m/%d') }} ({{ s.session_number }})
+                                    {% else %}
+                                        {{ s.date.strftime('%m/%d') }}
+                                    {% endif %}
+                                </th>
                                 {% endfor %}
                                 <th>Attendance %</th>
                                 <th>Grade</th>
@@ -301,10 +322,17 @@
                                     <td>{{ student.name }}</td>
                                     <td>{{ student.prn }}</td>
                                     <td>{{ student.email }}</td>
-                                    {% for date in attendance_dates %}
+                                    {% for s in all_sessions %}
                                     <td class="attendance-date">
-                                        {% set status = attendance_data[student.id]['attendance'][date] if student.id in attendance_data else 'A' %}
-                                        <span class="attendance-status {% if status == 'P' %}present{% else %}absent{% endif %}">
+                                        {% set cell = attendance_data[student.id]['attendance'][s.id] if student.id in attendance_data else {'status': 'A', 'attendance_id': None} %}
+                                        {% set status = cell['status'] %}
+                                        {% set att_id = cell['attendance_id'] %}
+                                        <span class="attendance-status {% if status == 'P' %}present{% else %}absent{% endif %} editable-cell"
+                                              data-session-id="{{ s.id }}"
+                                              data-student-id="{{ student.id }}"
+                                              data-attendance-id="{{ att_id or '' }}"
+                                              title="Click to toggle"
+                                              style="cursor:pointer;">
                                             {{ status }}
                                         </span>
                                     </td>
@@ -318,16 +346,12 @@
                                             {% endif %}
                                         </span>
                                     </td>
-                                    <td>
-                                        <span class="status-badge status-pending">
-                                            NIL
-                                        </span>
-                                    </td>
+                                    <td><span class="status-badge status-pending">NIL</span></td>
                                 </tr>
                                 {% endfor %}
                             {% else %}
                                 <tr>
-                                    <td colspan="{{ 4 + attendance_dates|length + 1 }}" class="no-data">No students enrolled in this course yet.</td>
+                                    <td colspan="{{ 4 + all_sessions|length + 1 }}" class="no-data">No students enrolled in this course yet.</td>
                                 </tr>
                             {% endif %}
                         </tbody>
@@ -353,8 +377,13 @@
             <div class="modal-body">
                 <div class="form-group">
                     <h4>{{ course.course_name }} ({{ course.course_code }})</h4>
+                    {% if attendance_session and attendance_session.is_active %}
+                    <p style="text-align:center; font-weight:bold; color:#4CAF50;">
+                        Session {{ attendance_session.session_number }}
+                    </p>
+                    {% endif %}
                 </div>
-                
+
                 <div class="form-group">
                     <div id="qrImageModal" class="qr-display-area">
                         <div class="qr-loading">🔄 Loading QR Code...</div>
@@ -363,7 +392,7 @@
                 
                 <div class="form-group">
                     <p class="qr-timer">
-                        <span id="refreshTimer" class="qr-timer-text">QR refreshes in 10 seconds</span>
+                        <span id="refreshTimer" class="qr-timer-text">QR refreshes in 6 seconds</span>
                     </p>
                 </div>
                 
@@ -502,7 +531,7 @@
         let qrRefreshInterval = null;
         let countdownInterval = null;
         let isQRActive = false;
-        let countdown = 10;
+        let countdown = 6;
         
         // Modal functions
         function showQRModal() {
@@ -528,11 +557,11 @@
             loadQRCode();
             resetCountdown();
             
-            // Then refresh every 10 seconds
+            // Then refresh every 6 seconds
             qrRefreshInterval = setInterval(() => {
                 loadQRCode();
                 resetCountdown();
-            }, 10000);
+            }, 6000);
             
             // Update countdown every second
             countdownInterval = setInterval(updateCountdown, 1000);
@@ -550,7 +579,7 @@
         }
         
         function resetCountdown() {
-            countdown = 10;
+            countdown = 6;
             updateCountdownDisplay();
         }
         
@@ -558,7 +587,7 @@
             countdown--;
             updateCountdownDisplay();
             if (countdown <= 0) {
-                countdown = 10;
+                countdown = 6;
             }
         }
         
@@ -951,6 +980,61 @@
             document.getElementById('studentSearch').value = '';
             filterStudents();
         }
+
+        // Editable attendance cell toggle
+        document.addEventListener('click', function(e) {
+            const cell = e.target.closest('.editable-cell');
+            if (!cell) return;
+
+            const sessionId = cell.dataset.sessionId;
+            const studentId = cell.dataset.studentId;
+            const currentStatus = cell.textContent.trim();
+            const newStatus = currentStatus === 'P' ? 'A' : 'P';
+
+            // Optimistic UI update
+            cell.textContent = newStatus;
+            cell.classList.remove('present', 'absent');
+            cell.classList.add(newStatus === 'P' ? 'present' : 'absent');
+
+            fetch('{{ url_for("staff_bp.update_attendance") }}', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    session_id: parseInt(sessionId),
+                    student_id: parseInt(studentId),
+                    status: newStatus
+                })
+            })
+            .then(r => r.json())
+            .then(data => {
+                if (!data.success) {
+                    // Revert on failure
+                    cell.textContent = currentStatus;
+                    cell.classList.remove('present', 'absent');
+                    cell.classList.add(currentStatus === 'P' ? 'present' : 'absent');
+                    alert('Failed to update: ' + (data.error || 'Unknown error'));
+                } else {
+                    // Recalculate % for this row
+                    const row = cell.closest('tr');
+                    const cells = row.querySelectorAll('.editable-cell');
+                    const total = cells.length;
+                    if (total > 0) {
+                        let present = 0;
+                        cells.forEach(c => { if (c.textContent.trim() === 'P') present++; });
+                        const pct = Math.round(present / total * 1000) / 10;
+                        const pctBadge = row.querySelector('.status-badge.status-checked-in');
+                        if (pctBadge) pctBadge.textContent = pct + '%';
+                    }
+                }
+            })
+            .catch(() => {
+                // Revert on network error
+                cell.textContent = currentStatus;
+                cell.classList.remove('present', 'absent');
+                cell.classList.add(currentStatus === 'P' ? 'present' : 'absent');
+                alert('Network error. Please try again.');
+            });
+        });
     </script>
 </body>
 </html>

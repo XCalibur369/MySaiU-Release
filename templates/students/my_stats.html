@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>My Stats - MySaiU</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/Asgard.css') }}">
+    <link rel="icon" href="{{ url_for('static', filename='icons/saiutitle.png') }}" type="image/png">
+</head>
+<body>
+    {% include 'students/student_header.html' %}
+
+    <main class="main-content">
+        <div class="container">
+            <div class="card" style="max-width:900px;">
+                <div class="card-header">
+                    <h1 class="card-title">&#128200; My Stats</h1>
+                    <p class="card-subtitle">Attendance overview across all your courses</p>
+                </div>
+
+                {% if stats_summary %}
+                <div class="stats-list">
+                    {% for course_code, data in stats_summary.items() %}
+                    {% set pct = data.percentage %}
+                    {% set r = 20 %}
+                    {% set circ = 2 * 3.14159 * r %}
+                    {% set present_dash = (pct / 100) * circ %}
+                    {% set absent_dash = circ - present_dash %}
+
+                    <div class="stats-row">
+
+                        <!-- Left: donut + percentage -->
+                        <div class="stats-left">
+                            <div class="stats-donut">
+                                <svg width="54" height="54" viewBox="0 0 54 54" style="transform:rotate(-90deg)">
+                                    <circle cx="27" cy="27" r="{{ r }}"
+                                        fill="none" stroke="#f44336" stroke-width="6"
+                                        stroke-dasharray="{{ circ }}" stroke-dashoffset="0"/>
+                                    {% if pct > 0 %}
+                                    <circle cx="27" cy="27" r="{{ r }}"
+                                        fill="none" stroke="#4CAF50" stroke-width="6"
+                                        stroke-dasharray="{{ present_dash }} {{ absent_dash }}"
+                                        stroke-dashoffset="0" stroke-linecap="round"/>
+                                    {% endif %}
+                                </svg>
+                            </div>
+                            <span class="stats-pct-bold">{{ pct }}%</span>
+                        </div>
+
+                        <!-- Middle: course name + code -->
+                        <div class="stats-course-info">
+                            <span class="stats-course-name">{{ data.course.course_name }}</span>
+                            <span class="course-code-badge">{{ course_code }}</span>
+                        </div>
+
+                        <!-- Right: P / A / Total -->
+                        <div class="stats-counts">
+                            <span class="stats-count present">{{ data.present_count }}<small>P</small></span>
+                            <span class="stats-count absent">{{ data.absent_count }}<small>A</small></span>
+                            <span class="stats-count total">{{ data.total_sessions }}<small>Total</small></span>
+                        </div>
+
+                    </div>
+                    {% endfor %}
+                </div>
+                {% else %}
+                <div class="stats-no-courses">
+                    <p>&#128218; You are not enrolled in any courses yet.</p>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+
+        <div class="back-button-container">
+            <a href="{{ url_for('student_bp.student_main') }}" class="btn btn-secondary">Back to Dashboard</a>
+        </div>
+    </main>
+
+    <footer class="footer">
+        <div class="container">
+            <p>&copy; 2025 Sai University - Student Portal</p>
+        </div>
+    </footer>
+</body>
+</html>

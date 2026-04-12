@@ -28,18 +28,18 @@
                     <a href="{{ url_for('student_bp.lunch_scanner') }}" class="btn">Start Lunch</a>
                 </div>
 
-                <!--<div class="menu-card">
-                    <div class="menu-icon">📋</div>
-                    <h3 class="menu-title">MyAttendance</h3>
-                    <p class="menu-description">Check your attendance records</p>
-                    <a href="{{ url_for('student_bp.my_attendance') }}" class="btn">Attendance</a>
-                </div>-->
-
                 <div class="menu-card">
                     <div class="menu-icon">📋</div>
                     <h3 class="menu-title">MyAttendance</h3>
                     <p class="menu-description">View your enrolled courses and mark attendance</p>
                     <a href="{{ url_for('student_bp.view_courses') }}" class="btn">View Courses</a>
+                </div>
+
+                <div class="menu-card">
+                    <div class="menu-icon">&#128200;</div>
+                    <h3 class="menu-title">MyStats</h3>
+                    <p class="menu-description">View your attendance percentages and statistics</p>
+                    <a href="{{ url_for('student_bp.my_stats') }}" class="btn">View Stats</a>
                 </div>
                 
             </div>

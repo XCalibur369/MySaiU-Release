@@ -117,8 +117,11 @@ class CourseStudent(db.Model):
     email = db.Column(db.String(255), nullable=False)
     created_at = db.Column(db.DateTime, default=db.func.current_timestamp())
     
-    # Composite unique constraint to prevent duplicate enrollments
-    __table_args__ = (db.UniqueConstraint('course_code', 'prn', name='unique_course_student'),)
+    # Composite unique constraints
+    __table_args__ = (
+        db.UniqueConstraint('course_code', 'prn', name='unique_course_student'),
+        db.UniqueConstraint('course_code', 'email', name='unique_course_student_email'),
+    )
     
     def __repr__(self):
         return f'<CourseStudent {self.name} ({self.prn}) in {self.course_code}>'
@@ -128,6 +131,7 @@ class CourseAttendanceSession(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     course_code = db.Column(db.String(20), db.ForeignKey('courses.course_code'), nullable=False)
     date = db.Column(db.Date, nullable=False)
+    session_number = db.Column(db.Integer, nullable=False, default=1)
     is_active = db.Column(db.Boolean, default=False)
     started_at = db.Column(db.DateTime, nullable=True)
     ended_at = db.Column(db.DateTime, nullable=True)
@@ -138,8 +142,8 @@ class CourseAttendanceSession(db.Model):
     course = db.relationship('Course', backref='attendance_sessions', lazy=True)
     attendances = db.relationship('CourseAttendance', backref='session', lazy=True, cascade='all, delete-orphan')
     
-    # Unique constraint to ensure one session per course per day
-    __table_args__ = (db.UniqueConstraint('course_code', 'date', name='unique_course_date_session'),)
+    # One session per course per date per session_number
+    __table_args__ = (db.UniqueConstraint('course_code', 'date', 'session_number', name='unique_course_date_session_num'),)
     
     def __repr__(self):
         return f'<AttendanceSession {self.course_code} on {self.date}>'
