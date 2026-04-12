@@ -1,0 +1,30 @@
+runtime: python311
+
+env_variables:
+  FLASK_ENV: production
+  OAUTH_PROD_DOMAIN: mysaiu-app-977458188916.us-central1.run.app
+  DB_NAME: Heimdall_Alpha
+  CLOUD_SQL_CONNECTION_NAME: mysaiu-application:us-central1:mysaiu-db
+  OAUTH_PROD_FORCE_HTTPS: "true"
+  # Secrets (GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, SECRET_KEY, DB_USER, DB_PASSWORD)
+  # are set via Cloud Run environment variables in GCP console.
+
+automatic_scaling:
+  min_instances: 1
+  max_instances: 10
+  target_cpu_utilization: 0.6
+
+readiness_check:
+  path: "/"
+  check_interval_sec: 5
+  timeout_sec: 4
+  failure_threshold: 2
+  success_threshold: 2
+  app_start_timeout_sec: 300
+
+liveness_check:
+  path: "/"
+  check_interval_sec: 30
+  timeout_sec: 4
+  failure_threshold: 4
+  success_threshold: 2
